@@ -53,7 +53,8 @@
   gap: 8px;
   flex-shrink: 0;
   min-height: 64px;
-  padding: 12px 20px;
+  /* Right = top/bottom, so the 44px profile pill sits the same 12px from every edge it touches */
+  padding: 12px 12px 12px 20px;
   background: var(--header-bg);
   color: var(--header-text);
   border: none;
@@ -584,6 +585,21 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  position: relative;
+}
+
+/* Skeleton shown while a page has spinner.show() active (replaces the "Please wait..." overlay) */
+.page-skeleton-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  padding: 16px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+:host-context(html[data-theme='dark']) .page-skeleton-overlay {
+  background: #0c0e12;
 }
 
 .content-area--login {
@@ -626,15 +642,6 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.footer-wrap {
-  flex-shrink: 0;
-  margin: 0;
-  margin-top: auto;
-  padding: 0 16px 10px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* ================= RESPONSIVE SIDEBAR ================= */
@@ -740,26 +747,6 @@ mat-drawer.premium-drawer.mat-drawer-over {
     width: 100% !important;
     max-width: 100% !important;
   }
-}
-
-.modern-footer {
-  background: transparent;
-  border-top: none;
-  color: #94a3b8;
-  text-align: right;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.modern-footer p {
-  margin: 0;
-}
-
-.highlight {
-  color: #cbd5e1;
-  font-weight: 700;
 }
 
 @media (max-width: 991.98px) {

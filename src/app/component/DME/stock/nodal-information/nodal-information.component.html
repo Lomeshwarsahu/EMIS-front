@@ -23,15 +23,13 @@
 
       <button
         type="button"
-        class="show-btn clear-btn"
+        class="clear-btn"
         *ngIf="hasActiveFilters()"
-        (click)="clearFilters()">
-        Clear Filter
-      </button>
+        (click)="clearFilters()">Clear Filter</button>
 
       <button
         type="button"
-        class="show-btn btn-add"
+        class="btn-add add-btn"
         (click)="addRow()"
         [disabled]="loading || saving">
         + Add Entry
@@ -41,9 +39,7 @@
         type="button"
         class="show-btn export-btn"
         (click)="exportCsv()"
-        [disabled]="loading || !dataSource.filteredData.length && !dataSource.data.length">
-        Export CSV
-      </button>
+        [disabled]="loading || !dataSource.filteredData.length && !dataSource.data.length">Export CSV</button>
     </div>
 
     <!-- Skeleton Loading -->
@@ -214,7 +210,7 @@
 
     <!-- Paginator -->
     <mat-paginator
-      [pageSizeOptions]="[10, 25, 50, 100]"
+      [pageSizeOptions]="[25, 50, 100, 150]"
       [pageSize]="25"
       showFirstLastButtons
       aria-label="Select page of nodal officers">

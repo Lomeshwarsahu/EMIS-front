@@ -2,73 +2,102 @@
   <div class="page-toolbar">
     <button
       type="button"
-      class="show-btn finalize-btn"
+      class="finalize-btn"
       *ngIf="header && !header.IsCompleted"
       (click)="openFinalizeModal()"
-      [disabled]="!cart.length">
-      Finalize &amp; Upload Letter
+      [disabled]="!cart.length"
+      [title]="cart.length ? 'Verify OTP, upload covering letter + specification and send this indent to CME' : 'Add at least one item first'">
+      <i class="bi bi-send-check-fill" aria-hidden="true"></i>
+      <span>Finalize &amp; Upload Letter</span>
     </button>
-    <button type="button" class="back-btn" (click)="goBack()">Back to Annual Indent</button>
+    <!-- DMEFACADDIndent.aspx btnPrint (rdlDMEAIReport) — prints directly (always visible in legacy) -->
+    <button type="button" class="print-btn" *ngIf="header" (click)="printIndent()" [disabled]="printLoading"><i class="bi bi-printer-fill" aria-hidden="true"></i> <span>{{ printLoading ? 'Preparing…' : 'Print Indented Items' }}</span></button>
+    <button type="button" class="back-btn" (click)="goBack()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Annual Indent</button>
   </div>
 
   <div *ngIf="loading" class="empty-block">Loading indent…</div>
   <div *ngIf="!loading && !header" class="empty-block error">Indent not found.</div>
 
   <ng-container *ngIf="!loading && header">
-    <div class="detail-header-card">
-      <div class="detail-header-grid cols-3">
-        <div class="detail-header-item">
-          <span class="label">MC / MCH</span>
-          <span class="value">{{ header.McName || '—' }}</span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">Budget Head</span>
-          <span class="value">{{ header.BudgetName || '—' }}</span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">Financial Year</span>
-          <span class="value">{{ header.Year || '—' }}</span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">Indent Date</span>
-          <span class="value">{{ header.IndentDate || '—' }}</span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">AS Letter No</span>
-          <span class="value">{{ header.AsLetterNo || '—' }}</span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">AS Date</span>
-          <span class="value">{{ header.AsDate || '—' }}</span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">Status</span>
-          <span class="value">
-            <span class="status-pill" [class.status-done]="header.IsCompleted">{{ header.StatusLabel }}</span>
-          </span>
-        </div>
-        <div class="detail-header-item">
-          <span class="label">Indent Id</span>
-          <span class="value">{{ header.IndentId }}</span>
-        </div>
+    <div class="detail-header-card indent-summary">
+      <div class="indent-summary-top">
+        <h2 class="indent-summary-title">{{ header.McName || '—' }}</h2>
+        <span class="status-pill" [class.status-done]="header.IsCompleted">{{ header.StatusLabel }}</span>
+        <span class="indent-summary-id">Indent #{{ header.IndentId }}</span>
       </div>
+      <dl class="indent-summary-facts">
+        <div><dt>Budget Head</dt><dd>{{ header.BudgetName || '—' }}</dd></div>
+        <div><dt>Financial Year</dt><dd>{{ header.Year || '—' }}</dd></div>
+        <div><dt>Indent Date</dt><dd>{{ header.IndentDate || '—' }}</dd></div>
+        <div><dt>AS Letter No</dt><dd>{{ header.AsLetterNo || '—' }}</dd></div>
+        <div><dt>AS Date</dt><dd>{{ header.AsDate || '—' }}</dd></div>
+      </dl>
     </div>
 
     <div class="detail-form-card add-panel" *ngIf="!header.IsCompleted">
       <h3 class="section-title">Add Indent Item (EEL)</h3>
       <div class="equip-toolbar">
-        <input
-          type="text"
-          class="search-input"
-          [(ngModel)]="equipmentFilter"
-          name="equipmentFilter"
-          placeholder="Search equipment…" />
-        <select [(ngModel)]="selectedItemId" name="selectedItemId" (ngModelChange)="onEquipmentChange()">
-          <option [ngValue]="0">{{ equipmentLoading ? 'Loading…' : 'Select Equipment' }}</option>
-          <option *ngFor="let eq of filteredEquipment" [ngValue]="eq.ItemId">{{ eq.ItemNameDisplay }}</option>
-        </select>
+        <!-- Searchable select: click to open the list, or type a code/name to filter it. -->
+        <div class="equip-search" [class.has-value]="!!selectedItemId">
+          <input
+            #equipInput
+            type="text"
+            class="search-input equip-select"
+            [(ngModel)]="equipmentFilter"
+            (ngModelChange)="onEquipmentTyping()"
+            (focus)="equipInput.select()"
+            (click)="equipTrigger.openPanel()"
+            name="equipmentFilter"
+            [matAutocomplete]="equipAuto"
+            #equipTrigger="matAutocompleteTrigger"
+            [placeholder]="equipmentLoading ? 'Loading equipment…' : 'Select Equipment (type to search)'"
+            [disabled]="equipmentLoading"
+            autocomplete="off"
+            role="combobox"
+            aria-label="Select equipment" />
+          <button
+            *ngIf="equipmentFilter"
+            type="button"
+            class="equip-clear"
+            (click)="clearEquipment(); equipInput.focus()"
+            aria-label="Clear equipment">&times;</button>
+          <button
+            type="button"
+            class="equip-caret"
+            tabindex="-1"
+            [disabled]="equipmentLoading"
+            (click)="toggleEquipmentList($event, equipTrigger, equipInput)"
+            aria-label="Show equipment list">&#9662;</button>
+        </div>
+        <mat-autocomplete #equipAuto="matAutocomplete" class="equip-autocomplete">
+          <mat-option
+            *ngFor="let eq of equipmentSuggestions"
+            [value]="eq.ItemNameDisplay"
+            [class.equip-opt-selected]="eq.ItemId === selectedItemId">
+            <span class="equip-opt">
+              <span class="equip-opt-name">{{ eq.ItemNameDisplay }}</span>
+              <span *ngIf="eq.CategoryName" class="equip-opt-cat">Category {{ eq.CategoryName }}</span>
+              <i *ngIf="eq.ItemId === selectedItemId" class="bi bi-check-lg equip-opt-tick" aria-label="Selected"></i>
+            </span>
+          </mat-option>
+          <mat-option *ngIf="!equipmentSuggestions.length" disabled>No equipment found</mat-option>
+        </mat-autocomplete>
+        <span class="equip-category" *ngIf="selectedItemId && selectedCategory">
+          Category <b>{{ selectedCategory }}</b>
+        </span>
         <button type="button" class="show-btn" (click)="showDepartments()" [disabled]="deptLoading || !selectedItemId">
           {{ deptLoading ? 'Loading…' : 'Show Items' }}
+        </button>
+        <!-- DMEFACADDIndent.aspx "Download Specification :" (imgBtnSpecFile) for the selected equipment -->
+        <button
+          *ngIf="selectedItemId"
+          type="button"
+          class="print-btn pdf-btn"
+          (click)="downloadSpecification(selectedItemId)"
+          [disabled]="specDownloadingId === selectedItemId"
+          title="Download specification of the selected equipment">
+          <i class="bi bi-file-earmark-pdf-fill" aria-hidden="true"></i>
+          {{ specDownloadingId === selectedItemId ? 'Downloading…' : 'Specification' }}
         </button>
       </div>
 
@@ -93,7 +122,7 @@
               <td class="text-center">{{ row.CurrentStock }}</td>
               <td class="text-center">{{ row.Pipeline }}</td>
               <td class="text-center">
-                <input type="number" min="0" step="0.01" [(ngModel)]="row.rate" [name]="'rate' + row.LocationId" />
+                <input type="number" min="0" step="0.01" [(ngModel)]="row.rate" [name]="'rate' + row.LocationId" placeholder="Optional" />
               </td>
               <td class="text-center">
                 <input type="number" min="1" step="1" [(ngModel)]="row.qty" [name]="'qty' + row.LocationId" />
@@ -146,6 +175,7 @@
               <th class="text-center">Value</th>
               <th>Remarks</th>
               <th>RC Status</th>
+              <th class="text-center">Specification</th>
             </tr>
           </thead>
           <tbody>
@@ -164,9 +194,19 @@
               <td class="text-center">{{ row.Value }}</td>
               <td>{{ row.Remarks || '—' }}</td>
               <td>{{ row.RcStatus }}</td>
+              <td class="text-center">
+                <button
+                  type="button"
+                  class="print-btn pdf-btn print-btn-sm"
+                  (click)="downloadSpecification(row.ItemId)"
+                  [disabled]="specDownloadingId === row.ItemId"
+                  title="Download specification">
+                  <i class="bi bi-file-earmark-pdf-fill" aria-hidden="true"></i> PDF
+                </button>
+              </td>
             </tr>
             <tr *ngIf="!cart.length">
-              <td [attr.colspan]="header.IsCompleted ? 11 : 12" class="empty-row">No indent items yet.</td>
+              <td [attr.colspan]="header.IsCompleted ? 12 : 13" class="empty-row">No indent items yet.</td>
             </tr>
           </tbody>
         </table>
@@ -181,27 +221,39 @@
         <button type="button" class="modal-close" (click)="closeFinalizeModal()" [disabled]="finalizeLoading">×</button>
       </div>
       <p class="finalize-hint">
-        Print indent report, get seal/signature, enter dispatch details, verify OTP, then upload covering letter (≤2&nbsp;MB)
+        Print indent report, get seal/signature, enter dispatch details<ng-container *ngIf="!skipOtp">, verify OTP</ng-container>, then upload covering letter (≤2&nbsp;MB)
         and specification PDF (≤5&nbsp;MB).
       </p>
       <div class="finalize-grid">
+        <p class="facility-name" *ngIf="finalizeFacilityName">{{ finalizeFacilityName }}</p>
         <label>
           <span>Mobile :-</span>
           <input type="text" [(ngModel)]="finalizeMobile" name="finalizeMobile" maxlength="15" />
         </label>
+        <!-- TEMPORARY OTP bypass: hidden while environment.skipAfterLoginOtp = true (documentation/dme-ems-migration/otp-bypass.md) -->
+        <div class="otp-field" *ngIf="!skipOtp">
+          <label for="finalizeOtp">Enter OTP :-</label>
+          <div class="otp-row">
+            <input
+              id="finalizeOtp"
+              type="text"
+              [(ngModel)]="finalizeOtp"
+              name="finalizeOtp"
+              maxlength="4"
+              inputmode="numeric"
+              placeholder="4 digit OTP" />
+            <button
+              type="button"
+              class="show-btn otp-btn"
+              (click)="sendFinalizeOtp()"
+              [disabled]="otpSending || finalizeLoading || otpCooldown > 0">
+              {{ otpSending ? 'Sending…' : otpCooldown > 0 ? 'Resend in ' + otpCooldown + 's' : otpSent ? 'Resend OTP' : 'Send OTP' }}
+            </button>
+          </div>
+        </div>
         <label>
           <span>Email :-</span>
           <input type="email" [(ngModel)]="finalizeEmail" name="finalizeEmail" maxlength="100" />
-        </label>
-        <div class="otp-row">
-          <button type="button" class="show-btn" (click)="sendFinalizeOtp()" [disabled]="otpSending || finalizeLoading">
-            {{ otpSending ? 'Sending…' : 'Send OTP' }}
-          </button>
-          <span class="facility-name" *ngIf="finalizeFacilityName">{{ finalizeFacilityName }}</span>
-        </div>
-        <label>
-          <span>Enter OTP :-</span>
-          <input type="text" [(ngModel)]="finalizeOtp" name="finalizeOtp" maxlength="4" inputmode="numeric" />
         </label>
         <label>
           <span>Dispatch No :-</span>
@@ -210,11 +262,9 @@
         <label>
           <span>Dispatch Date :-</span>
           <input
-            type="text"
+            type="date"
             [(ngModel)]="finalizeDispatchDate"
-            name="finalizeDispatchDate"
-            placeholder="dd/MM/yyyy"
-            maxlength="10" />
+            name="finalizeDispatchDate" />
         </label>
         <label class="file-label">
           <span>Covering Letter (PDF ≤2 MB) :-</span>
@@ -229,7 +279,8 @@
         <button type="button" class="cancel-btn" (click)="closeFinalizeModal()" [disabled]="finalizeLoading">
           Close
         </button>
-        <button type="button" class="show-btn" (click)="submitFinalize()" [disabled]="finalizeLoading">
+        <button type="button" class="finalize-btn" (click)="submitFinalize()" [disabled]="finalizeLoading">
+          <i class="bi bi-send-check-fill" aria-hidden="true"></i>
           {{ finalizeLoading ? 'Uploading…' : 'Send to CME' }}
         </button>
       </div>

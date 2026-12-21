@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, Inject, Optional } from '@angular/core';
 import { ChangeDetectorRef, ViewChild } from '@angular/core';
 import {
   FormBuilder,
@@ -25,7 +25,7 @@ import {  MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 declare var bootstrap: any;
 import { MatOptionModule } from '@angular/material/core';
-import { MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute } from '@angular/router';
@@ -68,20 +68,41 @@ export class MasFacilityUsersLocationsmasterComponent {
     private router: Router,
     private route: ActivatedRoute,
     private snackBar: MatSnackBar,
+    @Optional() private dialogRef: MatDialogRef<MasFacilityUsersLocationsmasterComponent> | null,
+    @Optional() @Inject(MAT_DIALOG_DATA) public dialogData: { fid?: any; did?: any } | null,
   ) {
  
+  }
+
+  /** True when opened as a popup from Health Facility Users. */
+  get isDialog(): boolean {
+    return !!this.dialogRef;
+  }
+
+  saving = false;
+
+  invalid(name: string): boolean {
+    const c = this.locationForm.get(name);
+    return !!c && c.invalid && (c.touched || c.dirty);
+  }
+
+  /** Clears the form but keeps Authority / Facility Type that came from the grid row. */
+  clear(): void {
+    const { did, facilityTypeId } = this.locationForm.value;
+    this.locationForm.reset({ dpDistrictId: null, did, facilityTypeId });
+  }
+
+  close(saved = false): void {
+    this.dialogRef?.close(saved);
   }
   ngOnInit(): void {
     this.locationForm = this.fb.group({
       locationName: ['', Validators.required],
-      dpDistrictId: [
-        '0',
-        [Validators.required, Validators.pattern(/^(?!0$).*$/)],
-      ],
-      mobileNo: ['', [Validators.required, Validators.pattern('^[0-9]*$')]],
-      emailId: ['', [Validators.required, Validators.email]],
+      dpDistrictId: [null, Validators.required],
+      mobileNo: ['', Validators.pattern('^[0-9]*$')],
+      emailId: ['', Validators.email],
       conductPerson: [''],
-      address1: ['', Validators.required],
+      address1: [''],
       address2: [''],
       address3: [''],
       did: [''],
@@ -89,7 +110,12 @@ export class MasFacilityUsersLocationsmasterComponent {
       facilityTypeId: [''],
     });
 
-    this.route.queryParams.subscribe((params) => {
+    if (this.dialogData) {
+      this.locationForm.patchValue({
+        facilityTypeId: this.dialogData.fid?.toString() || '',
+        did: this.dialogData.did?.toString() || '',
+      });
+    } else this.route.queryParams.subscribe((params) => {
       const urlFid = params['fid'];
       const urlDid = params['did'];
 
@@ -98,16 +124,7 @@ export class MasFacilityUsersLocationsmasterComponent {
         did: urlDid || '',
       });
     });
-
-    this.locationForm.get('did')?.valueChanges.subscribe((didValue) => {
-      const mcNameControl = this.locationForm.get('mcName');
-      if (didValue === '12') {
-        mcNameControl?.setValidators(Validators.required);
-      } else {
-        mcNameControl?.clearValidators();
-      }
-      mcNameControl?.updateValueAndValidity();
-    });
+    // MC Name field is no longer shown; mcName stays blank and the API defaults user_id to '0'.
 
     this.GetDistricts();
   }
@@ -150,8 +167,10 @@ export class MasFacilityUsersLocationsmasterComponent {
       if (requestData.facilityTypeId)
         requestData.facilityTypeId = requestData.facilityTypeId.toString();
 
+      this.saving = true;
       this.api.post('POCell/AddLocation', requestData).subscribe({
         next: (response: any) => {
+          this.saving = false;
           this.snackBar.open(
             response.message || 'Saved Successfully',
             'Close',
@@ -161,9 +180,11 @@ export class MasFacilityUsersLocationsmasterComponent {
               horizontalPosition: 'center',
             },
           );
-          this.locationForm.reset({ dpDistrictId: '0' }); 
+          if (this.isDialog) this.close(true);
+          else this.clear();
         },
         error: (err) => {
+          this.saving = false;
           console.log(err);
           let errorMessage = 'An error occurred while saving.';
           if (err.error?.errors) {

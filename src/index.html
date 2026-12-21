@@ -2,30 +2,76 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- "/" for ng serve; production build sets /EMSA/ via angular.json baseHref -->
+  <base href="/">
+  <script>
+    // After a new deploy, a page loaded from an old copy asks for bundle files that no longer exist
+    // (main-XXXX.js, styles-XXXX.css, chunk-XXXX.js). Reload once to fetch the new index.html instead of
+    // showing a blank page. Guarded so a broken deploy cannot reload in a loop.
+    (function () {
+      var BUNDLE = /\/(main|polyfills|scripts|styles|chunk)-[A-Z0-9]{8}\.(js|css)(\?|$)/;
+      window.__emsaReloadForNewBuild = function (url) {
+        try {
+          var last = Number(sessionStorage.getItem('emsaBuildReloadAt') || 0);
+          if (Date.now() - last < 15000) return false;
+          sessionStorage.setItem('emsaBuildReloadAt', String(Date.now()));
+        } catch (e) { /* storage blocked: still reload once for this page */ }
+        if (url) location.assign(url); else location.reload();
+        return true;
+      };
+      window.addEventListener('error', function (e) {
+        var el = e.target;
+        if (!el || (el.tagName !== 'SCRIPT' && el.tagName !== 'LINK')) return;
+        var src = el.src || el.href || '';
+        if (src.indexOf(location.origin) === 0 && BUNDLE.test(src)) window.__emsaReloadForNewBuild();
+      }, true);
+    })();
+  </script>
+  <script>
+    // Take /EMSA/ pages away from the main site's service worker (cgmsc.gov.in/ngsw-worker.js, scope "/"),
+    // which answered /EMSA/login with the main site's index.html → "MIME type text/html" errors until a
+    // hard refresh. The most specific scope wins, so this pass-through worker (no cache) owns /EMSA/.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('emsa-sw.js', { scope: './' }).catch(function (e) {
+          try { sessionStorage.setItem('emsaSwError', String(e && e.message || e)); } catch (x) {}
+        });
+      });
+    }
+  </script>
   <script>
     // Splash helpers. First thing in <head> so no stylesheet download can delay it.
     (function () {
+      // splash plays only once per browser; afterwards hide it before it can paint.
+      // The flag is a cookie (set in main.ts) because login/logout call localStorage.clear(), which used to replay it.
+      var seen = /(?:^|;\s*)splashShown=1/.test(document.cookie);
+      try { seen = seen || !!localStorage.getItem('splashShown'); } catch (e) {}
+      // only on the login entry URL (`/EMSA/`, `/EMSA/login`): deep links and new tabs (e.g. PO print) open straight away
+      if (!/\/(login\/?)?$/i.test(location.pathname)) seen = true;
+      // weak network: skip the splash entirely and open login directly.
+      // relies on the Network Information API (Chrome/Edge/Android); Safari/Firefox don't expose it, so there the splash always plays
       var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
       var slowNet = !!conn && (conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType || '') || (conn.downlink && conn.downlink < 1.5));
+      if (slowNet) seen = true;
+      if (seen) { document.documentElement.classList.add('splash-seen'); return; }
+      // Mark the splash as shown as soon as it starts (main.ts used to set this only after the 8 s video ended,
+      // so a refresh during the video replayed it). Now any refresh opens the login page straight away.
+      document.cookie = 'splashShown=1; max-age=31536000; path=/; SameSite=Lax';
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // play the splash video only on a good connection, so it never steals bandwidth from the app on a slow one
       (function startVideo() {
         var video = document.querySelector('#app-splash .splash-video');
         if (!video) return document.readyState === 'complete' ? undefined : setTimeout(startVideo, 30); // body not parsed yet
-        if (slowNet || reduceMotion) return;           // poster image only
+        if (reduceMotion) return;                       // poster image only
         video.src = video.getAttribute('data-src');
         var p = video.play();
-        if (p && p.catch) p.catch(function () {});
+        if (p && p.catch) p.catch(function () {
+          video.dataset.splashComplete = 'true';
+          video.dispatchEvent(new Event('splashcomplete'));
+        });
       })();
-      // still loading after 6 s: tell the user it is the network, not a hang
-      setTimeout(function () {
-        var splash = document.getElementById('app-splash');
-        if (splash) splash.classList.add('is-slow');
-      }, 6000);
     })();
   </script>
   <title>EMSA</title>
-  <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="preconnect" href="https://fonts.gstatic.com">
@@ -33,12 +79,8 @@
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#1976d2">
-  <!-- <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC5hW2eQFDDSAYfngDFdtVp4TFa47SKwjM"></script> -->
   <style>
-    /* Splash screen (logic in main.ts):
-       1. both logos open big together as one group (fits any screen width)
-       2. they zoom out and fly into their places in the login header
-       3. the background video blurs and fades away, revealing the login page */
+    /* The splash is removed immediately after video playback and app startup. */
     #app-splash { position: fixed; inset: 0; z-index: 99999; pointer-events: none; font-family: 'Segoe UI', Roboto, sans-serif; }
     #app-splash .splash-bg {
       position: absolute; inset: 0; overflow: hidden;
@@ -74,24 +116,9 @@
     #app-splash .splash-text p { margin: 6px 0 0; color: #334155; font-weight: 600; font-size: clamp(.8rem, 3.4vw, 1rem); line-height: 1.4; animation-delay: 1.05s; }
     #app-splash .splash-flag { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; transition: opacity .6s ease;
       background: linear-gradient(90deg, #ff9933 0 33.33%, #ffffff 33.33% 66.66%, #138808 66.66% 100%); }
-    #app-splash .splash-text .splash-slow { display: none; margin-top: 14px; font-size: .85rem; font-weight: 600; color: #b45309; animation-delay: 0s; }
-    #app-splash.is-slow .splash-text .splash-slow { display: block; }
-    #app-splash.is-slow .splash-text::after {
-      content: ''; display: block; width: 160px; height: 4px; margin: 12px auto 0; border-radius: 4px;
-      background: linear-gradient(90deg, rgba(22, 51, 122, .15) 0%, #16337a 50%, rgba(22, 51, 122, .15) 100%) 0 0 / 200% 100%;
-      animation: splash-load 1.2s linear infinite;
-    }
-    @keyframes splash-load { to { background-position: -200% 0; } }
     @keyframes splash-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-    /* Hand-off state (set by main.ts) */
-    #app-splash.flying .splash-bg { opacity: 0; }
-    #app-splash.flying .splash-blur { backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
-    #app-splash.flying .splash-text { opacity: 0; transform: translateY(12px); }
-    #app-splash.flying .splash-flag,
-    #app-splash.flying .splash-divider { opacity: 0; }
-    #app-splash.flying .splash-logo { transition: transform .95s cubic-bezier(.65, 0, .25, 1); }
-    #app-splash.splash-hide { opacity: 0; transition: opacity .35s ease; }
+    html.splash-seen #app-splash { display: none; }
 
     @media (prefers-reduced-motion: reduce) {
       #app-splash *, #app-splash .splash-text > * { animation: none !important; opacity: 1; transition: none !important; }
@@ -103,9 +130,9 @@
     <!-- blur sits under the video: it only blurs the login page once the video fades out -->
     <div class="splash-blur"></div>
     <div class="splash-bg">
-      <!-- src is set by the inline script below only on a good connection (poster image otherwise) -->
+      <!-- src is set by the head script only on a good connection -->
       <video class="splash-video" data-src="assets/videos/splash.mp4" poster="assets/videos/splash-poster.jpg"
-        muted playsinline loop preload="none" aria-hidden="true"></video>
+        muted playsinline preload="none" aria-hidden="true"></video>
     </div>
     <div class="splash-stage">
       <div class="splash-logos intro">
@@ -116,7 +143,6 @@
       <div class="splash-text">
         <h1>EMIS</h1>
         <p>Equipment Management Information System</p>
-        <p class="splash-slow">Loading, please wait&hellip; your connection seems slow.</p>
       </div>
     </div>
     <div class="splash-flag"></div>
@@ -125,5 +151,3 @@
   <noscript>Please enable JavaScript to continue using this application.</noscript>
 </body>
 </html>
-
-  <!-- <base href="./"> -->

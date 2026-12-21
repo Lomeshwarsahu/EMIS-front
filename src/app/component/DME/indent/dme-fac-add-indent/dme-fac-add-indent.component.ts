@@ -1,11 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../../../environments/environment';
 import { apiErrorMessage, resolveLoginUserId } from '../../shared/session.util';
+import { printHtmlInFrame } from 'src/app/helper/print-window';
+import { buildDmeIndentPrintHtml } from './dme-indent-print';
 
 interface IndentHeader {
   IndentId: number;
@@ -29,6 +32,7 @@ interface EquipmentOption {
   ItemName: string;
   ItemNameDisplay: string;
   ApproxRate: number;
+  CategoryName: string;
 }
 
 interface DeptRow {
@@ -64,16 +68,20 @@ interface CartRow {
 @Component({
   selector: 'app-dme-fac-add-indent',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MatAutocompleteModule],
   templateUrl: './dme-fac-add-indent.component.html',
   styleUrls: ['./dme-fac-add-indent.component.css'],
 })
-export class DmeFacAddIndentComponent implements OnInit {
+export class DmeFacAddIndentComponent implements OnInit, OnDestroy {
   private readonly orderApi = `${environment.apiUrl}/DMEOrder/`;
+  private readonly specApi = `${environment.apiUrl}/ReportSpecification/`;
+  /** ItemId whose specification PDF is downloading (disables its buttons). */
+  specDownloadingId: number | null = null;
 
   userId = 0;
   indentId = 0;
   loading = false;
+  printLoading = false;
   equipmentLoading = false;
   deptLoading = false;
   deleting = false;
@@ -89,10 +97,18 @@ export class DmeFacAddIndentComponent implements OnInit {
   finalizeLoading = false;
   otpSending = false;
   otpSent = false;
+  /** Seconds left before "Resend OTP" is allowed again. Kept when the modal is reopened. */
+  otpCooldown = 0;
+  private readonly otpCooldownSeconds = 60;
+  private otpCooldownTimer: ReturnType<typeof setInterval> | null = null;
   finalizeMobile = '';
   finalizeEmail = '';
   finalizeFacilityName = '';
   finalizeOtp = '';
+  /** TEMPORARY OTP bypass (environment.skipAfterLoginOtp) — see documentation/dme-ems-migration/otp-bypass.md. */
+  readonly skipOtp = environment.skipAfterLoginOtp;
+  /** True after the popup was opened once on this page; reopening must not wipe the OTP state. */
+  private finalizeFormStarted = false;
   finalizeDispatchNo = '';
   finalizeDispatchDate = '';
   letterFile: File | null = null;
@@ -131,8 +147,53 @@ export class DmeFacAddIndentComponent implements OnInit {
       (e) =>
         e.ItemNameDisplay.toLowerCase().includes(q) ||
         e.ItemCode.toLowerCase().includes(q) ||
-        e.ItemName.toLowerCase().includes(q),
+        e.ItemName.toLowerCase().includes(q) ||
+        e.CategoryName.toLowerCase().includes(q),
     );
+  }
+
+  /** Category of the equipment currently chosen in the search box (shown next to it). */
+  get selectedCategory(): string {
+    return this.equipment.find((e) => e.ItemId === this.selectedItemId)?.CategoryName ?? '';
+  }
+
+  /** Suggestions under the equipment search box (capped so a long list stays fast). */
+  get equipmentSuggestions(): EquipmentOption[] {
+    const selected = this.equipment.find((e) => e.ItemId === this.selectedItemId);
+    // Text still equals the picked item → show the full list again so the user can switch.
+    const list = selected && this.equipmentFilter === selected.ItemNameDisplay ? this.equipment : this.filteredEquipment;
+    return list.slice(0, 100);
+  }
+
+  /**
+   * Runs on every text change, including when a suggestion is picked (the autocomplete writes the
+   * option's ItemNameDisplay into the box). Exact match → that equipment is selected; else none.
+   */
+  onEquipmentTyping(): void {
+    const text = String(this.equipmentFilter ?? '');
+    const match = this.equipment.find((e) => e.ItemNameDisplay === text);
+    const nextId = match ? match.ItemId : 0;
+    if (nextId !== this.selectedItemId) {
+      this.selectedItemId = nextId;
+      this.onEquipmentChange();
+    }
+  }
+
+  /** ▾ button: open/close the equipment list like a normal select. */
+  toggleEquipmentList(event: MouseEvent, trigger: MatAutocompleteTrigger, input: HTMLInputElement): void {
+    event.stopPropagation();
+    if (trigger.panelOpen) {
+      trigger.closePanel();
+      return;
+    }
+    input.focus();
+    trigger.openPanel();
+  }
+
+  clearEquipment(): void {
+    this.equipmentFilter = '';
+    this.selectedItemId = 0;
+    this.onEquipmentChange();
   }
 
   get selectedCount(): number {
@@ -141,6 +202,58 @@ export class DmeFacAddIndentComponent implements OnInit {
 
   goBack(): void {
     this.router.navigate(['/indents/annual-indent']);
+  }
+
+  /** DMEFACADDIndent.aspx imgBtnSpecFile / grid "Specification" — item spec PDF from masitems_upload. */
+  downloadSpecification(itemId: number): void {
+    if (!itemId || this.specDownloadingId) return;
+    this.specDownloadingId = itemId;
+    this.http.get(`${this.specApi}items/${itemId}/download`, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        this.specDownloadingId = null;
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Specification_${itemId}.pdf`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      },
+      error: async (e) => {
+        this.specDownloadingId = null;
+        // Blob responses carry the API's JSON error as a Blob: read it so the reason is visible.
+        let apiMsg = '';
+        try {
+          apiMsg = e?.error instanceof Blob ? JSON.parse(await e.error.text())?.message ?? '' : '';
+        } catch {
+          apiMsg = '';
+        }
+        if (e?.status === 404 && /on disk/i.test(apiMsg)) {
+          this.toastr.warning('Specification is recorded for this item but the PDF is missing on the server.');
+        } else if (e?.status === 404) {
+          this.toastr.warning('There is no specification file in this item.');
+        } else {
+          this.toastr.error(apiMsg || 'Could not download specification.');
+        }
+      },
+    });
+  }
+
+  /** DMEFACADDIndent.aspx btnPrint — prints directly in the legacy rdlDMEAIReport layout, no report page. */
+  printIndent(): void {
+    if (this.printLoading) return;
+    this.printLoading = true;
+    this.http
+      .get<Record<string, unknown>>(`${this.orderApi}facility-indents/${this.indentId}/report?userId=${this.userId}`)
+      .subscribe({
+        next: (res) => {
+          this.printLoading = false;
+          printHtmlInFrame(buildDmeIndentPrintHtml(res));
+        },
+        error: (e) => {
+          this.printLoading = false;
+          this.toastr.error(apiErrorMessage(e, 'Could not load indent for print.'));
+        },
+      });
   }
 
   onEquipmentChange(): void {
@@ -189,8 +302,8 @@ export class DmeFacAddIndentComponent implements OnInit {
       this.toastr.warning('Indent qty should be greater than zero.');
       return;
     }
-    if (!rate || rate <= 0) {
-      this.toastr.warning('Price should not be empty.');
+    if (rate < 0) {
+      this.toastr.warning('Approx rate cannot be negative.');
       return;
     }
 
@@ -267,7 +380,11 @@ export class DmeFacAddIndentComponent implements OnInit {
       return;
     }
 
-    this.resetFinalizeForm();
+    // Reopening (e.g. after printing the report) keeps the OTP already sent, typed values and files.
+    if (!this.finalizeFormStarted) {
+      this.resetFinalizeForm();
+      this.finalizeFormStarted = true;
+    }
     this.showFinalizeModal = true;
     this.http
       .get<Record<string, unknown>>(
@@ -275,8 +392,9 @@ export class DmeFacAddIndentComponent implements OnInit {
       )
       .subscribe({
         next: (res) => {
-          this.finalizeMobile = String(res['mobile'] ?? res['Mobile'] ?? '');
-          this.finalizeEmail = String(res['email'] ?? res['Email'] ?? '');
+          // Keep a number/email the user already edited in this popup.
+          this.finalizeMobile ||= String(res['mobile'] ?? res['Mobile'] ?? '');
+          this.finalizeEmail ||= String(res['email'] ?? res['Email'] ?? '');
           this.finalizeFacilityName = String(res['facilityName'] ?? res['FacilityName'] ?? '');
         },
         error: (e) => {
@@ -293,6 +411,9 @@ export class DmeFacAddIndentComponent implements OnInit {
   }
 
   sendFinalizeOtp(): void {
+    if (this.otpSending || this.otpCooldown > 0) {
+      return;
+    }
     if (!this.finalizeMobile.trim()) {
       this.toastr.warning('Please Provide Mobile Number.');
       return;
@@ -313,6 +434,7 @@ export class DmeFacAddIndentComponent implements OnInit {
         next: (res) => {
           this.otpSending = false;
           this.otpSent = true;
+          this.startOtpCooldown();
           this.toastr.success(res?.message ?? 'OTP is sent to Your Mobile Number.');
         },
         error: (e) => {
@@ -333,12 +455,8 @@ export class DmeFacAddIndentComponent implements OnInit {
   }
 
   submitFinalize(): void {
-    if (!this.finalizeOtp.trim()) {
+    if (!this.skipOtp && !this.finalizeOtp.trim()) {
       this.toastr.warning('Please Submit 4 digit OTP sent on your mobile/email ');
-      return;
-    }
-    if (!this.otpSent) {
-      this.toastr.warning('Please click to send OTP first');
       return;
     }
     if (!this.finalizeDispatchNo.trim()) {
@@ -374,7 +492,9 @@ export class DmeFacAddIndentComponent implements OnInit {
     form.append('userId', String(this.userId));
     form.append('otp', this.finalizeOtp.trim());
     form.append('dispatchNo', this.finalizeDispatchNo.trim());
-    form.append('dispatchDate', this.finalizeDispatchDate.trim());
+    // Calendar gives yyyy-MM-dd; API expects dd/MM/yyyy.
+    const [y, m, d] = this.finalizeDispatchDate.trim().split('-');
+    form.append('dispatchDate', d ? `${d}/${m}/${y}` : this.finalizeDispatchDate.trim());
     form.append('letter', this.letterFile, this.letterFile.name);
     form.append('spec', this.specFile, this.specFile.name);
 
@@ -393,6 +513,25 @@ export class DmeFacAddIndentComponent implements OnInit {
           this.toastr.error(apiErrorMessage(e, 'Failed to Upload ,Please Retry'));
         },
       });
+  }
+
+  ngOnDestroy(): void {
+    this.stopOtpCooldown();
+  }
+
+  private startOtpCooldown(): void {
+    this.stopOtpCooldown();
+    this.otpCooldown = this.otpCooldownSeconds;
+    this.otpCooldownTimer = setInterval(() => {
+      this.otpCooldown--;
+      if (this.otpCooldown <= 0) this.stopOtpCooldown();
+    }, 1000);
+  }
+
+  private stopOtpCooldown(): void {
+    if (this.otpCooldownTimer) clearInterval(this.otpCooldownTimer);
+    this.otpCooldownTimer = null;
+    this.otpCooldown = 0;
   }
 
   private resetFinalizeForm(): void {
@@ -477,13 +616,23 @@ export class DmeFacAddIndentComponent implements OnInit {
 
   private mapEquipment(raw: unknown): EquipmentOption[] {
     const arr = Array.isArray(raw) ? raw : [];
-    return arr.map((r: Record<string, unknown>) => ({
+    const list = arr.map((r: Record<string, unknown>) => ({
       ItemId: Number(r['itemId'] ?? r['ItemId'] ?? 0),
       ItemCode: String(r['itemCode'] ?? r['ItemCode'] ?? ''),
-      ItemName: String(r['itemName'] ?? r['ItemName'] ?? ''),
+      ItemName: String(r['itemName'] ?? r['ItemName'] ?? '').trim(),
       ItemNameDisplay: String(r['itemNameDisplay'] ?? r['ItemNameDisplay'] ?? ''),
       ApproxRate: Number(r['approxRate'] ?? r['ApproxRate'] ?? 0),
+      CategoryName: String(r['categoryName'] ?? r['CategoryName'] ?? '').trim(),
     }));
+    // Users pick by name, not code: show just the name. The text must stay unique because the box
+    // selects by exact text, so the code is added only when two items share the same name.
+    const nameCount = new Map<string, number>();
+    list.forEach((e) => nameCount.set(e.ItemName.toLowerCase(), (nameCount.get(e.ItemName.toLowerCase()) ?? 0) + 1));
+    list.forEach((e) => {
+      if (e.ItemName && nameCount.get(e.ItemName.toLowerCase()) === 1) e.ItemNameDisplay = e.ItemName;
+      else if (e.ItemName) e.ItemNameDisplay = `${e.ItemName} (${e.ItemCode})`;
+    });
+    return list;
   }
 
   private mapDepartments(raw: unknown): DeptRow[] {

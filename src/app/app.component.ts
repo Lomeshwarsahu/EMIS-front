@@ -2,12 +2,14 @@ import { Component, OnInit, HostListener, DoCheck, ChangeDetectorRef, OnDestroy 
 import { MatDrawerMode } from '@angular/material/sidenav';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { Router, NavigationEnd } from '@angular/router';
+import { Router, NavigationEnd, NavigationStart } from '@angular/router';
+import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { MenuServiceService } from './service/menu-service.service';
 import { BasicAuthenticationService } from './service/authentication/basic-authentication.service';
 import { broadcastLogout } from './service/authentication/session-sync';
 import { RoleMenuService } from './service/role-menu.service';
+import { MenuAccessService } from './service/menu-access.service';
 
 import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -20,6 +22,7 @@ import {
   AppNotification,
   NotificationService,
 } from './service/notification.service';
+import { DmeWarrantyAlertService } from './service/dme-warranty-alert.service';
 
 @Component({
     selector: 'app-root',
@@ -30,6 +33,8 @@ import {
 
 export class AppComponent implements OnInit, DoCheck, OnDestroy {
   private readonly destroy$ = new Subject<void>();
+  /** Driven by NgxSpinnerService; shows the skeleton overlay instead of the old full-screen spinner. */
+  pageLoading = false;
   isMobile = false;
   drawerMode: MatDrawerMode = 'side';
   isDrawerOpen = true;
@@ -53,9 +58,9 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
 
   @HostListener('window:beforeinstallprompt', ['$event'])
   onbeforeinstallprompt(e: Event) {
-    // Prevent the mini-infobar from appearing on mobile
-    e.preventDefault();
-    // Stash the event so it can be triggered later.
+    // No in-app "Install" button is rendered, so let the browser show its own install banner
+    // (calling preventDefault() without a later prompt() just hides it and logs a console warning).
+    // Stash the event so addToHomeScreen() can still trigger it if a button is added later.
     this.deferredPrompt = e;
     // Update UI notify the user they can install the PWA
     this.showButton = true;
@@ -153,7 +158,15 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
     this.closeDrawerOnNavigate();
   }
 
-  menuItems: { label: string; route: string; submenu?: { label: string; route: string }[] }[] = [];
+  // Every assignment also updates MenuAccessService, so pages (home tiles / dashboard) only offer this role's routes
+  private _menuItems: { label: string; route: string; submenu?: { label: string; route: string }[] }[] = [];
+  get menuItems() {
+    return this._menuItems;
+  }
+  set menuItems(items: { label: string; route: string; submenu?: { label: string; route: string }[] }[]) {
+    this._menuItems = items;
+    this.menuAccess?.setMenu(items);
+  }
   expandedMenus: { [key: string]: boolean } = {}; // Track expanded state for each menu item
 
   toggleSubmenu(menuLabel: string): void {
@@ -180,9 +193,23 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
     private https: HttpClient,
     public readonly themeService: ThemeService,
     private readonly notificationService: NotificationService,
+    private readonly dmeWarrantyAlerts: DmeWarrantyAlertService,
     private readonly roleMenuService: RoleMenuService,
+    private readonly menuAccess: MenuAccessService,
+    private readonly spinner: NgxSpinnerService,
   ) {
     this.applyDrawerLayout(window.innerWidth <= 991.98, true);
+    this.spinner
+      .getSpinner('primary')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((s) => {
+        this.pageLoading = !!s.show;
+        this.cdr.markForCheck();
+      });
+    // A page that leaves without calling hide() must not keep the skeleton on the next page.
+    this.router.events.pipe(takeUntil(this.destroy$)).subscribe((e) => {
+      if (e instanceof NavigationStart && this.pageLoading) this.spinner.hide();
+    });
   }
 
   onSidebarCollapsedChange(collapsed: boolean): void {
@@ -353,6 +380,7 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
     const exactShellFree = new Set([
       '/login',
       '/supplier-login',
+      '/forgot-password',
       '/loginemssup',
       '/otp',
       '/collector-login',
@@ -427,11 +455,23 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
     // });
   }
   
+  /** DME facility login: equipment under warranty / expiring soon → header bell. */
+  private refreshWarrantyAlerts(activeRole: string): void {
+    const loginData = JSON.parse(localStorage.getItem('loginData') || '{}');
+    const userId = Number(loginData?.user_id ?? loginData?.userId ?? 0);
+    if (activeRole === 'DME' && userId > 0) {
+      this.dmeWarrantyAlerts.refresh(userId);
+    } else {
+      this.dmeWarrantyAlerts.clear();
+    }
+  }
+
   private updateMenu() {
     const rawRoleId = sessionStorage.getItem('roleId') || localStorage.getItem('roleId');
     const loginData = JSON.parse(localStorage.getItem('loginData') || '{}');
     const roleId = rawRoleId ? parseInt(rawRoleId, 10) : (loginData?.roleid ? parseInt(loginData.roleid, 10) : null);
     const activeRole = (this.role || this.basicAuthentication.getRole().roleName || localStorage.getItem('roleName') || loginData?.user_type || '').toUpperCase().trim();
+    this.refreshWarrantyAlerts(activeRole);
 
     if (roleId && !isNaN(roleId)) {
       this.currentRoleId = roleId;
@@ -439,31 +479,52 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
         next: (items) => {
           console.log('[Sidebar Debug] roleId:', roleId, 'items received:', JSON.stringify(items, null, 2));
           if (items && items.length > 0) {
-            // For DME role: merge any static menu sections missing from the API response.
-            // The DB may not have all sub-menus mapped in masSubMenuRole, so sections like
-            // Stock can be absent from the API even though they exist in the static definition.
-            const isDmeOrCategoryRole =
-              ['DME', 'FU', 'PRINCIPAL', 'FDA', 'DHS', 'SEC1', 'CME', 'COLLECTOR', 'DME1'].includes(activeRole) ||
-              ['DME', 'FU', 'PRINCIPAL', 'FDA', 'DHS', 'SEC1', 'CME', 'COLLECTOR', 'DME1'].includes((this.basicAuthentication.getRole().roleName || '').toUpperCase().trim());
-            if (isDmeOrCategoryRole) {
+            const isGmFinance = ['AUGMF', 'GM FINANCE', 'GM Finance', 'GMF'].includes(activeRole);
+            if (isGmFinance) {
               const staticItems = this.menuService.getMenuItems(activeRole);
-              const apiLabels = new Set(items.map((i: any) => (i.label || '').toLowerCase()));
-              const missingStatic = (staticItems || []).filter(
-                (s: any) => s.label && !apiLabels.has(s.label.toLowerCase())
-              );
-              if (missingStatic.length > 0) {
-                console.log('[Sidebar Debug] Merging missing static sections:', missingStatic.map((s: any) => s.label));
-                this.menuItems = [...items, ...missingStatic];
+              const fundsStatic = staticItems.find((s) => (s.label || '').toLowerCase() === 'funds');
+              if (fundsStatic?.submenu?.length) {
+                const merged = items.map((apiItem: any) => {
+                  if ((apiItem.label || '').toLowerCase() === 'funds') {
+                    const existingSubRoutes = new Set(
+                      (apiItem.submenu || []).map((sub: any) => (sub.route || '').toLowerCase())
+                    );
+                    const missingSubs = fundsStatic.submenu!.filter(
+                      (sub: any) => sub.route && !existingSubRoutes.has(sub.route.toLowerCase())
+                    );
+                    if (missingSubs.length > 0) {
+                      return {
+                        ...apiItem,
+                        submenu: [...(apiItem.submenu || []), ...missingSubs],
+                      };
+                    }
+                  }
+                  return apiItem;
+                });
+                this.menuItems = merged;
               } else {
                 this.menuItems = items;
               }
             } else {
+              // For all other roles (including DME Facility), keep sidebar 100% dynamic from DB
               this.menuItems = items;
             }
           } else {
             console.log('[Sidebar Debug] No items returned, falling back to static menu');
             this.fallbackStaticMenu();
           }
+          // Ensure Home is always the first item in the sidebar for all roles
+          const homeIdx = this.menuItems.findIndex(
+            (i) => i.route === '/home' || (i.label || '').trim().toLowerCase() === 'home'
+          );
+          if (homeIdx > 0) {
+            const [homeItem] = this.menuItems.splice(homeIdx, 1);
+            this.menuItems.unshift(homeItem);
+          } else if (homeIdx === -1) {
+            this.menuItems.unshift({ label: 'Home', route: '/home' });
+          }
+
+          this.menuAccess.setMenu(this.menuItems);
           this.expandActiveParentMenu();
           this.updatePageHeading(this.router.url);
           this.cdr.markForCheck();
@@ -497,6 +558,16 @@ export class AppComponent implements OnInit, DoCheck, OnDestroy {
       this.menuItems = this.menuService.getMenuItems(currentRole);
     } else {
       this.menuItems = this.menuService.getMenuItems(currentRole);
+    }
+
+    const homeIdx = this.menuItems.findIndex(
+      (i) => i.route === '/home' || (i.label || '').trim().toLowerCase() === 'home'
+    );
+    if (homeIdx > 0) {
+      const [homeItem] = this.menuItems.splice(homeIdx, 1);
+      this.menuItems.unshift(homeItem);
+    } else if (homeIdx === -1) {
+      this.menuItems.unshift({ label: 'Home', route: '/home' });
     }
   }
 

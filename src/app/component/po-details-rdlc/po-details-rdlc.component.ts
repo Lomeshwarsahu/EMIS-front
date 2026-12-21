@@ -8,6 +8,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ApiService } from '../../service/api.service';
 import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute } from '@angular/router';
+import { openPrintWindow } from 'src/app/helper/print-window';
 
 @Component({
   selector: 'app-po-details-rdlc',
@@ -17,11 +18,8 @@ import { ActivatedRoute } from '@angular/router';
 <div class="it-page" style="--page-accent:#059669">
   <h2 class="page-title">PO Details Report</h2>
   <div class="filters--compact">
-    <div class="filter-section">
-      <span class="filter-label">PO ID</span>
-      <input type="text" [(ngModel)]="poNoId" placeholder="Enter PO ID" style="min-width:180px">
-    </div>
-    <button type="button" class="show-btn" (click)="loadData()">Show</button>
+    <input placeholder="PO ID" aria-label="PO ID" type="text" [(ngModel)]="poNoId" style="min-width:180px">
+    <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
     <button type="button" class="show-btn" style="background:#dc2626" (click)="downloadReport()" *ngIf="items.length">Download Report</button>
   </div>
   <div class="tabs-wrap" *ngIf="!loading">
@@ -30,40 +28,40 @@ import { ActivatedRoute } from '@angular/router';
         <div class="table-wrap">
           <table mat-table [dataSource]="itemSource" matSort class="it-grid">
             <ng-container matColumnDef="sno"><th mat-header-cell *matHeaderCellDef>S.No</th><td mat-cell *matCellDef="let i = index">{{ i + 1 }}</td></ng-container>
-            <ng-container matColumnDef="itemCode"><th mat-header-cell *matHeaderCellDef>Item Code</th><td mat-cell *matCellDef="let row">{{ row.itemCode }}</td></ng-container>
-            <ng-container matColumnDef="itemName"><th mat-header-cell *matHeaderCellDef>Item Name</th><td mat-cell *matCellDef="let row">{{ row.itemName }}</td></ng-container>
-            <ng-container matColumnDef="make"><th mat-header-cell *matHeaderCellDef>Make</th><td mat-cell *matCellDef="let row">{{ row.make }}</td></ng-container>
-            <ng-container matColumnDef="model"><th mat-header-cell *matHeaderCellDef>Model</th><td mat-cell *matCellDef="let row">{{ row.model }}</td></ng-container>
-            <ng-container matColumnDef="poQty"><th mat-header-cell *matHeaderCellDef>PO Qty</th><td mat-cell *matCellDef="let row">{{ row.poQty }}</td></ng-container>
-            <ng-container matColumnDef="basicRate"><th mat-header-cell *matHeaderCellDef>Rate</th><td mat-cell *matCellDef="let row">{{ row.basicRate }}</td></ng-container>
-            <ng-container matColumnDef="poValue"><th mat-header-cell *matHeaderCellDef>Value</th><td mat-cell *matCellDef="let row">{{ row.poValue | number:'1.2-2' }}</td></ng-container>
-            <ng-container matColumnDef="received"><th mat-header-cell *matHeaderCellDef>Received</th><td mat-cell *matCellDef="let row">{{ row.receivedQty }}</td></ng-container>
-            <ng-container matColumnDef="installed"><th mat-header-cell *matHeaderCellDef>Installed</th><td mat-cell *matCellDef="let row">{{ row.installedQty }}</td></ng-container>
-            <ng-container matColumnDef="balance"><th mat-header-cell *matHeaderCellDef>Balance</th><td mat-cell *matCellDef="let row">{{ row.balanceQty }}</td></ng-container>
+            <ng-container matColumnDef="itemCode"><th mat-header-cell *matHeaderCellDef>Item Code</th><td mat-cell *matCellDef="let row">{{ row.ItemCode }}</td></ng-container>
+            <ng-container matColumnDef="itemName"><th mat-header-cell *matHeaderCellDef>Item Name</th><td mat-cell *matCellDef="let row">{{ row.ItemName }}</td></ng-container>
+            <ng-container matColumnDef="make"><th mat-header-cell *matHeaderCellDef>Make</th><td mat-cell *matCellDef="let row">{{ row.Make }}</td></ng-container>
+            <ng-container matColumnDef="model"><th mat-header-cell *matHeaderCellDef>Model</th><td mat-cell *matCellDef="let row">{{ row.Model }}</td></ng-container>
+            <ng-container matColumnDef="poQty"><th mat-header-cell *matHeaderCellDef>PO Qty</th><td mat-cell *matCellDef="let row">{{ row.PoQty }}</td></ng-container>
+            <ng-container matColumnDef="basicRate"><th mat-header-cell *matHeaderCellDef>Rate</th><td mat-cell *matCellDef="let row">{{ row.BasicRate }}</td></ng-container>
+            <ng-container matColumnDef="poValue"><th mat-header-cell *matHeaderCellDef>Value</th><td mat-cell *matCellDef="let row">{{ row.PoValue | number:'1.2-2' }}</td></ng-container>
+            <ng-container matColumnDef="received"><th mat-header-cell *matHeaderCellDef>Received</th><td mat-cell *matCellDef="let row">{{ row.ReceivedQty }}</td></ng-container>
+            <ng-container matColumnDef="installed"><th mat-header-cell *matHeaderCellDef>Installed</th><td mat-cell *matCellDef="let row">{{ row.InstalledQty }}</td></ng-container>
+            <ng-container matColumnDef="balance"><th mat-header-cell *matHeaderCellDef>Balance</th><td mat-cell *matCellDef="let row">{{ row.BalanceQty }}</td></ng-container>
             <tr mat-header-row *matHeaderRowDef="itemColumns; sticky: true"></tr>
             <tr mat-row *matRowDef="let row; columns: itemColumns;"></tr>
           </table>
           <div class="empty-row" *ngIf="!items.length">Enter PO ID and click Show.</div>
-          <mat-paginator #itemPaginator [pageSizeOptions]="[10,15,30]" showFirstLastButtons></mat-paginator>
+          <mat-paginator #itemPaginator [pageSizeOptions]="[15, 30]" showFirstLastButtons></mat-paginator>
         </div>
       </mat-tab>
       <mat-tab label="Receipt Details ({{ receipts.length }})">
         <div class="table-wrap">
           <table mat-table [dataSource]="receiptSource" matSort class="it-grid">
             <ng-container matColumnDef="sno"><th mat-header-cell *matHeaderCellDef>S.No</th><td mat-cell *matCellDef="let i = index">{{ i + 1 }}</td></ng-container>
-            <ng-container matColumnDef="location"><th mat-header-cell *matHeaderCellDef>Location</th><td mat-cell *matCellDef="let row">{{ row.locationName }}</td></ng-container>
-            <ng-container matColumnDef="invoiceNo"><th mat-header-cell *matHeaderCellDef>Invoice No</th><td mat-cell *matCellDef="let row">{{ row.invoiceNo }}</td></ng-container>
-            <ng-container matColumnDef="invoiceDate"><th mat-header-cell *matHeaderCellDef>Invoice Date</th><td mat-cell *matCellDef="let row">{{ row.invoiceDate }}</td></ng-container>
-            <ng-container matColumnDef="qty"><th mat-header-cell *matHeaderCellDef>Qty</th><td mat-cell *matCellDef="let row">{{ row.invoiceAbsQty }}</td></ng-container>
-            <ng-container matColumnDef="receivedDate"><th mat-header-cell *matHeaderCellDef>Received</th><td mat-cell *matCellDef="let row">{{ row.recievedDate }}</td></ng-container>
-            <ng-container matColumnDef="installDate"><th mat-header-cell *matHeaderCellDef>Install Date</th><td mat-cell *matCellDef="let row">{{ row.installationDate }}</td></ng-container>
-            <ng-container matColumnDef="days"><th mat-header-cell *matHeaderCellDef>Days</th><td mat-cell *matCellDef="let row">{{ row.daystaken }}</td></ng-container>
-            <ng-container matColumnDef="logo"><th mat-header-cell *matHeaderCellDef>Logo</th><td mat-cell *matCellDef="let row">{{ row.logo }}</td></ng-container>
+            <ng-container matColumnDef="location"><th mat-header-cell *matHeaderCellDef>Location</th><td mat-cell *matCellDef="let row">{{ row.LocationName }}</td></ng-container>
+            <ng-container matColumnDef="invoiceNo"><th mat-header-cell *matHeaderCellDef>Invoice No</th><td mat-cell *matCellDef="let row">{{ row.InvoiceNo }}</td></ng-container>
+            <ng-container matColumnDef="invoiceDate"><th mat-header-cell *matHeaderCellDef>Invoice Date</th><td mat-cell *matCellDef="let row">{{ row.InvoiceDate }}</td></ng-container>
+            <ng-container matColumnDef="qty"><th mat-header-cell *matHeaderCellDef>Qty</th><td mat-cell *matCellDef="let row">{{ row.InvoiceAbsQty }}</td></ng-container>
+            <ng-container matColumnDef="receivedDate"><th mat-header-cell *matHeaderCellDef>Received</th><td mat-cell *matCellDef="let row">{{ row.RecievedDate }}</td></ng-container>
+            <ng-container matColumnDef="installDate"><th mat-header-cell *matHeaderCellDef>Install Date</th><td mat-cell *matCellDef="let row">{{ row.InstallationDate }}</td></ng-container>
+            <ng-container matColumnDef="days"><th mat-header-cell *matHeaderCellDef>Days</th><td mat-cell *matCellDef="let row">{{ row.Daystaken }}</td></ng-container>
+            <ng-container matColumnDef="logo"><th mat-header-cell *matHeaderCellDef>Logo</th><td mat-cell *matCellDef="let row">{{ row.Logo }}</td></ng-container>
             <tr mat-header-row *matHeaderRowDef="receiptColumns; sticky: true"></tr>
             <tr mat-row *matRowDef="let row; columns: receiptColumns;"></tr>
           </table>
           <div class="empty-row" *ngIf="!receipts.length">No receipt data.</div>
-          <mat-paginator #receiptPaginator [pageSizeOptions]="[10,15,30]" showFirstLastButtons></mat-paginator>
+          <mat-paginator #receiptPaginator [pageSizeOptions]="[15, 30]" showFirstLastButtons></mat-paginator>
         </div>
       </mat-tab>
     </mat-tab-group>
@@ -134,7 +132,36 @@ export class PoDetailsRdlcComponent {
     });
   }
 
+  // FileMovement/PODetailsRDLC.aspx rendered an RDLC (Word) from the same two datasets shown here;
+  // there is no API download, so the report is printed from the loaded data.
   downloadReport() {
-    window.open(`/api/PODetailsRDLC/download?poNoId=${this.poNoId}`, '_blank');
+    const ok = openPrintWindow({
+      title: 'PO Details Report',
+      info: [['PO ID', this.poNoId]],
+      sections: [
+        {
+          heading: 'PO Items',
+          columns: [
+            { label: 'Item Code', key: 'ItemCode' }, { label: 'Item Name', key: 'ItemName' },
+            { label: 'Make', key: 'Make' }, { label: 'Model', key: 'Model' },
+            { label: 'PO Qty', key: 'PoQty' }, { label: 'Rate', key: 'BasicRate' },
+            { label: 'Value', key: 'PoValue' }, { label: 'Received', key: 'ReceivedQty' },
+            { label: 'Installed', key: 'InstalledQty' }, { label: 'Balance', key: 'BalanceQty' },
+          ],
+          rows: this.items,
+        },
+        {
+          heading: 'Receipt Details',
+          columns: [
+            { label: 'Location', key: 'LocationName' }, { label: 'Invoice No', key: 'InvoiceNo' },
+            { label: 'Invoice Date', key: 'InvoiceDate' }, { label: 'Qty', key: 'InvoiceAbsQty' },
+            { label: 'Received', key: 'RecievedDate' }, { label: 'Install Date', key: 'InstallationDate' },
+            { label: 'Days', key: 'Daystaken' }, { label: 'Logo', key: 'Logo' },
+          ],
+          rows: this.receipts,
+        },
+      ],
+    });
+    if (!ok) this.toastr.warning('Please allow pop-ups to print the report.');
   }
 }

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { AfterViewInit, Component } from '@angular/core';
 import { ChangeDetectorRef, ViewChild } from '@angular/core';
 import {
   FormBuilder,
@@ -62,11 +62,11 @@ import {EquipmentItemDTO } from 'src/app/Model/models';
     MatTableExporterModule,
   ],
   templateUrl: './items-bme.component.html',
-  styleUrl: './items-bme.component.css',
+  styleUrls: ['../../Suppliers/supplier-po-pages.shared.css', './items-bme.component.css'],
 })
-export class ItemsBMEComponent {
+export class ItemsBMEComponent implements AfterViewInit {
 equipmentForm!: FormGroup;
-  showForm: boolean = true; 
+  showForm: boolean = false; 
   Categorylist: any[] = [];
 
 
@@ -123,6 +123,11 @@ equipmentForm!: FormGroup;
     this.GetCategorylist();
   }
 
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+    this.dataSource.sort = this.sort;
+  }
+
   //https://localhost:7036/api/BME/GetCategorylist
 
   GetCategorylist() {
@@ -164,6 +169,7 @@ equipmentForm!: FormGroup;
           this.dataSource.data = this.dispatchData;
           this.dataSource.paginator = this.paginator;
           this.dataSource.sort = this.sort;
+          this.paginator?.firstPage();
           this.cdr.detectChanges();
           this.spinner.hide();
         },
@@ -183,6 +189,7 @@ equipmentForm!: FormGroup;
   applyTextFilter(event: Event) {
     const filterValue = (event.target as HTMLInputElement).value;
     this.dataSource.filter = filterValue.trim().toLowerCase();
+    this.paginator?.firstPage();
   }
   onButtonClick(poid: any) {
     return;
@@ -196,6 +203,17 @@ equipmentForm!: FormGroup;
   }
   showinput() {
     this.show = true;
+  }
+
+  openForm(): void {
+    this.showForm = true;
+  }
+
+  closeForm(): void {
+    this.showForm = false;
+    this.equipmentForm.reset({
+      Warranty: 'f', AMC: 'f', PrevMaint: 'f', Installation: 'f', CategoryId: ''
+    });
   }
 
   //   'https://localhost:7036/api/BME/Create' \

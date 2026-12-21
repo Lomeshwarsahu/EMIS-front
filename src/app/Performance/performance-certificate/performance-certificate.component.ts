@@ -6,6 +6,8 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
+import { SecureFileService } from 'src/app/service/secure-file.service';
+import { environment } from 'src/environments/environment';
 import { ApiService } from 'src/app/service/api.service';
 import { MaterialModule } from 'src/app/material-module';
 import {
@@ -72,6 +74,8 @@ export class PerformanceCertificateComponent implements OnInit {
   perfIagree = false;
   perfOtp = '';
   perfOtpSent = false;
+  /** TEMPORARY OTP bypass (environment.skipAfterLoginOtp) — see documentation/dme-ems-migration/otp-bypass.md. */
+  readonly skipOtp = environment.skipAfterLoginOtp;
 
   // File Forward modal
   forwardPoId = 0;
@@ -86,6 +90,7 @@ export class PerformanceCertificateComponent implements OnInit {
     private api: ApiService,
     public toastr: ToastrService,
     private router: Router,
+    private readonly secureFile: SecureFileService,
   ) {
     this.dataSource = new MatTableDataSource<PerformanceGridItem>([]);
     this.forwardDate = new Date().toLocaleDateString('en-GB');
@@ -143,8 +148,21 @@ export class PerformanceCertificateComponent implements OnInit {
   }
 
   sendLeavyOtp() {
-    this.leavyOtpSent = true;
-    this.toastr.success('OTP sent successfully');
+    this.sendOtp(1, this.leavyData.TenderId, () => (this.leavyOtpSent = true));
+  }
+
+  /** Performancecertificate.aspx lnkOtp / lnkOtpPO — 1 = tender leavy, 2 = PO performance. */
+  private sendOtp(serviceType: 1 | 2, refId: number, onSent: () => void) {
+    this.api.post1('Performance/SendOtp', { userId: this.loginData.user_id, serviceType, refId }).subscribe({
+      next: (res: any) => {
+        onSent();
+        this.toastr.success(res?.message || 'OTP sent successfully');
+      },
+      error: (err: any) => {
+        if (err?.error?.developerError) console.error('[Developer Error]:', err.error.developerError);
+        this.toastr.error(err.error?.message || 'Failed to send OTP');
+      }
+    });
   }
 
   saveLeavy() {
@@ -190,8 +208,7 @@ export class PerformanceCertificateComponent implements OnInit {
   }
 
   sendPerfOtp() {
-    this.perfOtpSent = true;
-    this.toastr.success('OTP sent successfully');
+    this.sendOtp(2, this.perfHeader.PoId, () => (this.perfOtpSent = true));
   }
 
   savePerformanceRelease() {
@@ -214,9 +231,12 @@ export class PerformanceCertificateComponent implements OnInit {
   }
 
   // Download performance certificate
+  // Legacy "Download": uploaded certificate PDF from Mongo (PerCertificate).
   downloadPerf(poId: number) {
-    // Legacy used MongoDB for PDF — placeholder for now
-    this.toastr.info('Download feature will be implemented');
+    this.secureFile.download(
+      `${environment.apiUrl}/Performance/perf-certificate-file?poId=${poId}`,
+      `PerfCertificate_${poId}.pdf`,
+    );
   }
 
   // File Forward modal

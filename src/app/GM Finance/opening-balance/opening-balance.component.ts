@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ChangeDetectorRef, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, HostListener } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { NgxSpinnerService } from 'ngx-spinner';
@@ -31,7 +31,7 @@ import Swal from 'sweetalert2';
   templateUrl: './opening-balance.component.html',
   styleUrl: './opening-balance.component.css',
 })
-export class OpeningBalanceComponent implements OnInit {
+export class OpeningBalanceComponent implements OnInit, OnDestroy {
 
   directorateList: any[] = [];
   instituteList: any[] = [];
@@ -42,12 +42,12 @@ export class OpeningBalanceComponent implements OnInit {
   Mainfundhead: any[] = [];
   subheadfund: any[] = [];
   
-  displayedColumns: string[] = ['sno', 'UserName', 'FacName', 'BudgetName', 'RecDate', 'Amount', 'Remarks', 'RecType', 'ActualAmountReceived','download', 'actions'];
+  displayedColumns: string[] = ['sno', 'UserName', 'FacName', 'BudgetName', 'RecDate', 'Amount', 'Remarks', 'RecType', 'ActualAmountReceived','download'];//, , 'Action''actions'
   dataSource = new MatTableDataSource<any>([]);
   @ViewChild('paginator') paginator!: MatPaginator;
   @ViewChild('sort') sort!: MatSort;
 
-  labelAmountCaption: string = 'Balance Amount/Fund Received Amount';
+  labelAmountCaption: string = 'Balance Amount/Fund Received Amount(In RS.)';
   labelDateCaption: string = 'Opening Balance Date/Fund Date';
   labelFileUploadCaption: string = 'Upload Letter/Receipt/Bank Statement (In PDF)';
 
@@ -56,10 +56,37 @@ export class OpeningBalanceComponent implements OnInit {
     isOp: false, fundType: 'A', amount: null, receivedDate: '', remarks: '', fileBase64: '', utrNo: ''
   };
 
+  /** Entry form is hidden until the top-right "Add" button is clicked. */
+  showEntryForm = false;
+
+  openEntryForm(): void {
+    this.showEntryForm = true;
+    document.body.classList.add('emis-modal-open');
+  }
+
+  closeEntryForm(): void {
+    this.showEntryForm = false;
+    document.body.classList.remove('emis-modal-open');
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showEntryForm) this.closeEntryForm();
+  }
+
+  ngOnDestroy(): void {
+    document.body.classList.remove('emis-modal-open');
+  }
+
   isDateInputLocked: boolean = true;
 minAllowedDate: string = '2026-04-01'; // Minimum Fixed Date
 maxAllowedDate: string = '';
   // isDateInputLocked: boolean = false;
+
+
+isEditMode: boolean = false;
+editBgid: number | null = null;
+existingFilePath: string = '';
 
   constructor(
     private spinner: NgxSpinnerService, private api: ApiService, public toastr: ToastrService,
@@ -75,8 +102,8 @@ const today = new Date();
 
     this.loadDirectoratesDropdown();
     this.loadBankAccountsDropdown();
-    this.loadReceiptRecordsGrid(0);
-    this.loadMainfund();
+    this.loadReceiptRecordsGrid(0,0);
+    this.loadMainfund(0);
     this.onFundTypeChange(); // Page load par default condition
   }
 
@@ -85,13 +112,13 @@ const today = new Date();
     if (this.formModel.fundType === 'A') {
       this.formModel.receivedDate = '2026-04-01';
       // this.formModel.receivedDate = '2026-04-01';
-      this.labelAmountCaption = 'Balance Amount/Fund Received Amount';
+      this.labelAmountCaption = 'Balance Amount/Fund Received Amount(In RS.)';
       this.labelDateCaption = 'Opening Balance Date/Fund Date';
       this.isDateInputLocked = true;
     } else {
       this.formModel.receivedDate = ''; 
       this.isDateInputLocked = false;
-      this.labelAmountCaption = 'Received Amount';
+      this.labelAmountCaption = 'Received Amount (In RS.)';
       this.labelDateCaption = 'Received Date';
     }
   }
@@ -133,9 +160,9 @@ const today = new Date();
         error: (err) => console.error(err)
       });
     } else {
-      this.loadMappedFundsDropdown(this.formModel.directorateId, 0);
+      // this.loadMappedFundsDropdown(this.formModel.directorateId, 0);
     }
-    this.loadReceiptRecordsGrid(this.formModel.directorateId);
+    // this.loadReceiptRecordsGrid(this.formModel.directorateId,0);
   }
 
   onInstituteSelectedChange() {
@@ -248,19 +275,36 @@ onBankAccountSelectedChange() {
     }
   }
 
-  loadReceiptRecordsGrid(dirId: number) {
-    this.api.get(`GMFI/GetFundReceiptsGridSummary/${dirId}`).subscribe({
-      next: (res:any) => {
-        this.dataSource.data = res || [];
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
-      },
-      error: (err) => console.error(err)
-    });
-  }
+// https://localhost:7036/api/GMFI/GetFundReceiptsGridSummary/5/2
+loadReceiptRecordsGrid(dirId: number, id: number) {
+  // debugger;
 
-  loadMainfund() {
-    this.api.get(`GMFI/GetMainHeads`).subscribe({
+  this.api.get(`GMFI/GetFundReceiptsGridSummary/${dirId}/${id}`).subscribe({
+    next: (res: any) => {
+      this.dataSource.data = res || [];
+      this.dataSource.paginator = this.paginator;
+      this.dataSource.sort = this.sort;
+    },
+    error: (err) => console.error(err)
+  });
+}
+  // loadReceiptRecordsGrid(dirId: number) {
+  //   debugger;
+   
+  //   this.api.get(`GMFI/GetFundReceiptsGridSummary/${dirId}`).subscribe({
+  //     next: (res:any) => {
+  //       this.dataSource.data = res || [];
+  //       this.dataSource.paginator = this.paginator;
+  //       this.dataSource.sort = this.sort;
+  //     },
+  //     error: (err) => console.error(err)
+  //   });
+  // }
+
+    
+  
+  loadMainfund(id:any) {
+    this.api.get(`GMFI/GetMainHeadById/${id}`).subscribe({
       next: (res: any) => this.Mainfundhead = res,
       error: (err) => console.error(err)
     });
@@ -293,31 +337,124 @@ onBankAccountSelectedChange() {
     }
 
     this.spinner.show();
+// API Payload
+const payload: any = {
+  Bgid: this.isEditMode ? this.editBgid : 0,
 
+  BudgetId: this.formModel.budgetId
+    ? Number(this.formModel.budgetId) : null,
+
+  Amount: this.formModel.amount
+    ? Number(this.formModel.amount) : null,
+
+  ReceivedDate: this.formModel.receivedDate || null,
+
+  DirectorateId: this.formModel.directorateId
+    ? Number(this.formModel.directorateId) : null,
+
+  FacilityId: this.formModel.facilityId
+    ? Number(this.formModel.facilityId) : null,
+
+  BankId: this.formModel.bankId
+    ? Number(this.formModel.bankId) : null,
+
+  Remarks: this.formModel.remarks || '',
+
+  IsOp: this.formModel.fundType === 'A'
+    ? 'Y'
+    : (this.formModel.fundType === 'U' ? 'U' : 'N'),
+
+  IsProvisional: null,
+  FundType: this.formModel.fundType,
+  FileBase64: this.formModel.fileBase64 || '',
+
+  MHID: this.subHeadFormModel.MHID
+    ? Number(this.subHeadFormModel.MHID) : null,
+
+  SHID: this.subHeadFormModel.SHID
+    ? Number(this.subHeadFormModel.SHID) : null,
+
+  UTRNO: this.formModel.utrNo || ''
+};
+
+// Add या Update API
+const apiUrl = this.isEditMode
+  ? 'GMFI/UpdateOpeningBalanceRecord'
+  : 'GMFI/SaveOpeningBalanceRecord';
+
+this.api.post1(apiUrl, payload).subscribe({
+  next: (res: any) => {
+    this.spinner.hide();
+
+    Swal.fire(
+      this.isEditMode ? 'Updated!' : 'Saved!',
+      res.message || (this.isEditMode
+        ? 'Updated Successfully'
+        : 'Saved Successfully'),
+      'success'
+    );
+
+    this.isEditMode = false;
+    this.editBgid = null;
+    this.existingFilePath = '';
+
+    this.onCancelClearForm(form);
+
+    this.loadReceiptRecordsGrid(
+      this.formModel.directorateId
+        ? this.formModel.directorateId
+        : 0,
+      0
+    );
+  },
+  error: (err: any) => {
+    this.spinner.hide();
+
+    Swal.fire(
+      'Error',
+      err.error?.message || 'Failed to save the record.',
+      'error'
+    );
+  }
+});
     // API Payload
-    const payload = {
-      BudgetId: this.formModel.budgetId ? Number(this.formModel.budgetId) : null,
-      Amount: this.formModel.amount ? Number(this.formModel.amount) : null,
-      ReceivedDate: this.formModel.receivedDate || null,
-      DirectorateId: this.formModel.directorateId ? Number(this.formModel.directorateId) : null,
-      FacilityId: this.formModel.facilityId ? Number(this.formModel.facilityId) : null,
-      BankId: this.formModel.bankId ? Number(this.formModel.bankId) : null, 
-      Remarks: this.formModel.remarks || '',
-      IsOp: this.formModel.fundType === 'A' ? 'Y' : (this.formModel.fundType === 'U' ? 'U' : 'N'),
-      IsProvisional: null, 
-      FundType: this.formModel.fundType, 
-      FileBase64: this.formModel.fileBase64 || '',
-      MHID: this.subHeadFormModel.MHID ? Number(this.subHeadFormModel.MHID) : null,
-      SHID: this.subHeadFormModel.SHID ? Number(this.subHeadFormModel.SHID) : null,
-      UTRNO: this.formModel.utrNo || '' 
-    };
+    // const payload = {
+    //   BudgetId: this.formModel.budgetId ? Number(this.formModel.budgetId) : null,
+    //   Amount: this.formModel.amount ? Number(this.formModel.amount) : null,
+    //   ReceivedDate: this.formModel.receivedDate || null,
+    //   DirectorateId: this.formModel.directorateId ? Number(this.formModel.directorateId) : null,
+    //   FacilityId: this.formModel.facilityId ? Number(this.formModel.facilityId) : null,
+    //   BankId: this.formModel.bankId ? Number(this.formModel.bankId) : null, 
+    //   Remarks: this.formModel.remarks || '',
+    //   IsOp: this.formModel.fundType === 'A' ? 'Y' : (this.formModel.fundType === 'U' ? 'U' : 'N'),
+    //   IsProvisional: null, 
+    //   FundType: this.formModel.fundType, 
+    //   FileBase64: this.formModel.fileBase64 || '',
+    //   MHID: this.subHeadFormModel.MHID ? Number(this.subHeadFormModel.MHID) : null,
+    //   SHID: this.subHeadFormModel.SHID ? Number(this.subHeadFormModel.SHID) : null,
+    //   UTRNO: this.formModel.utrNo || '' 
+    // };
+
+    // this.api.post1('GMFI/SaveOpeningBalanceRecord', payload).subscribe({
+    //   next: (res: any) => {
+    //     this.spinner.hide();
+    //     Swal.fire('Saved!', res.message || 'Saved Successfully', 'success');
+    //     this.onCancelClearForm(form);
+    //     this.loadReceiptRecordsGrid(this.formModel.directorateId ? this.formModel.directorateId : 0,0);
+    //   },
+    //   error: (err: any) => {
+    //     this.spinner.hide();
+    //     Swal.fire('Error', err.error?.message || 'Failed to save the record. Please try again.', 'error');
+    //   }
+    // });
 
     this.api.post1('GMFI/SaveOpeningBalanceRecord', payload).subscribe({
       next: (res: any) => {
         this.spinner.hide();
         Swal.fire('Saved!', res.message || 'Saved Successfully', 'success');
         this.onCancelClearForm(form);
-        this.loadReceiptRecordsGrid(this.formModel.directorateId ? this.formModel.directorateId : 0);
+        this.closeEntryForm();
+        this.loadReceiptRecordsGrid(this.formModel.directorateId ? this.formModel.directorateId : 0, 0);
       },
       error: (err: any) => {
         this.spinner.hide();
@@ -340,6 +477,10 @@ onBankAccountSelectedChange() {
     this.subHeadFormModel = { MHID: null, SHID: null, SubHead_Eng: '', SubHead_Hindi: '', IsActive: 'Active' };
     this.onFundTypeChange(); 
     this.isDateInputLocked = false;
+
+     this.isEditMode = false;
+  this.editBgid = null;
+  this.existingFilePath = '';
   }
 
   applyTextFilter(event: Event) {
@@ -355,17 +496,209 @@ onDownloadFileStream(filePath: string) {
       return;
     }
 
-    // 1. अपनी C# API का बेस URL यहाँ डालें (Live सर्वर पर इसे लाइव डोमेन से बदल दें)
-    const apiBaseUrl = 'https://localhost:7036'; 
-
-    // 2. पूरा URL बनाना (e.g., https://localhost:7036/Uploads/FundReceipts/FileName.pdf)
-    // अगर filePath में पहले से '/' नहीं है, तो उसे जोड़ लें
-    const finalPath = filePath.startsWith('/') ? filePath : '/' + filePath;
-    const fullUrl = apiBaseUrl + finalPath;
-
-    // 3. PDF को नए टैब में ओपन करना (ब्राउज़र अपने आप PDF व्यूअर में दिखा देगा)
-    window.open(fullUrl, '_blank');
+    // Fetched through the API (with the login token), so it works on any server — no hard-coded host
+    this.api
+      .get(`GMFI/GetFundReceiptFile?filePath=${encodeURIComponent(filePath)}`, { responseType: 'blob' })
+      .subscribe({
+        next: (res: any) => {
+          const blob = res as Blob;
+          if (!blob || blob.size === 0) {
+            this.toastr.warning('Document not found for this record!', 'Warning');
+            return;
+          }
+          const url = window.URL.createObjectURL(blob);
+          window.open(url, '_blank');
+          setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+        },
+        error: () => this.toastr.error('Could not open the document.', 'Error'),
+      });
   }
+
+
+  amountInWords(value: number | string): string {
+  if (value === null || value === undefined || value === '') {
+    return '';
+  }
+
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount) || amount < 0) {
+    return 'Please enter a valid amount';
+  }
+
+  if (amount > 999999999999) {
+    return 'Amount is too large';
+  }
+
+  if (amount === 0) {
+    return 'Zero Only';
+  }
+
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five',
+    'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen',
+    'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen',
+    'Nineteen'
+  ];
+
+  const tens = [
+    '', '', 'Twenty', 'Thirty', 'Forty',
+    'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'
+  ];
+
+  const convert = (num: number): string => {
+    if (num < 20) {
+      return ones[num];
+    }
+
+    if (num < 100) {
+      return tens[Math.floor(num / 10)] +
+        (num % 10 ? ' ' + ones[num % 10] : '');
+    }
+
+    if (num < 1000) {
+      return ones[Math.floor(num / 100)] + ' Hundred' +
+        (num % 100 ? ' ' + convert(num % 100) : '');
+    }
+
+    return '';
+  };
+
+  const integerPart = Math.floor(amount);
+  const paise = Math.round((amount - integerPart) * 100);
+
+  const convertIndian = (num: number): string => {
+    if (num === 0) return '';
+
+    const parts: string[] = [];
+    const groups = [
+      { divisor: 10000000, name: 'Crore' },
+      { divisor: 100000, name: 'Lakh' },
+      { divisor: 1000, name: 'Thousand' }
+    ];
+
+    for (const group of groups) {
+      const count = Math.floor(num / group.divisor);
+
+      if (count > 0) {
+        parts.push(convert(count) + ' ' + group.name);
+        num %= group.divisor;
+      }
+    }
+
+    if (num > 0) {
+      parts.push(convert(num));
+    }
+
+    return parts.join(' ');
+  };
+
+  let result = convertIndian(integerPart) + ' Rupees';
+
+  if (paise > 0) {
+    result += ' and ' + convert(paise) + ' Paise';
+  }
+
+  return result + ' Only';
+}
+
+
+formatDateDDMMYYYY(dateValue: string | Date | null | undefined): string {
+  if (!dateValue) {
+    return '';
+  }
+
+  // Date-only string ko local date ke roop mein parse karein
+  if (typeof dateValue === 'string') {
+    const match = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+    if (match) {
+      return `${match[3]}-${match[2]}-${match[1]}`;
+    }
+  }
+
+  const date = new Date(dateValue);
+
+  if (isNaN(date.getTime())) {
+    return '';
+  }
+
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+
+  return `${day}-${month}-${year}`;
+}
+
+editRecord(row: any) {
+  debugger;
+
+  this.isEditMode = true;
+  this.editBgid = Number(row.Bgid);
+
+  // RecType के अनुसार Fund Type
+  let fundType = 'Y';
+
+  if (row.RecType === 'Opening Balance') {
+    fundType = 'A';
+  }
+  else if (row.RecType === 'Unidentified Fund') {
+    fundType = 'U';
+  }
+  else if (row.RecType === 'Received from Directorate') {
+    fundType = 'Y';
+  }
+
+  // Date DD-MM-YYYY से YYYY-MM-DD
+  let receivedDate = '';
+
+  if (row.RecDate) {
+    const parts = row.RecDate.split('-');
+    if (parts.length === 3) {
+      receivedDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+  }
+
+  this.formModel = {
+    ...this.formModel,
+    fundType: fundType,
+    budgetId: row.Budgetid || null,
+    amount: row.Amount || null,
+    receivedDate: receivedDate,
+    remarks: row.Remarks || '',
+    directorateId: row.DirectorateId || null,
+    facilityId: row.FacilityId || null,
+    bankId: row.BankId || null,
+    utrNo: row.UTRNO || '',
+    fileBase64: '',
+    isOp: fundType === 'A'
+  };
+
+  this.subHeadFormModel = {
+    MHID: row.MHID || null,     
+    SHID: null,
+    SubHead_Eng: '',
+    SubHead_Hindi: '',
+    IsActive: ''
+  };
+
+  this.existingFilePath = row.FilePath || '';
+
+  // Main Head select होने के बाद Sub Head list load करें
+  if (row.MHID) {
+    this.onMainFundHeadSelectedChange();
+
+    // यदि subheadfund API से asynchronously load होता है,
+    // तो उसके response के बाद SHID set करें।
+  }
+
+  this.isDateInputLocked = fundType === 'A';
+
+  // Form को ऊपर scroll करें
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
   // PDF Download Logic
   // onDownloadFileStream(filePath: string) {
   //   if (!filePath || filePath.trim() === '') {

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../../../environments/environment';
@@ -58,17 +59,23 @@ export class ReportSpecificationComponent implements OnInit {
 
   selectedCategoryId = 0;
   searchInput = '';
+  /** True while the grid shows one equipment picked from the search box. */
+  searchPicked = false;
   loading = false;
   editingItemId: number | null = null;
   selectedFile: File | null = null;
   uploading = false;
+  /** True on the Reports menu route (/reports/eel-specification): view/download only, no upload. */
+  readOnly = false;
 
   constructor(
     private readonly http: HttpClient,
     private readonly toastr: ToastrService,
+    private readonly route: ActivatedRoute,
   ) { }
 
   ngOnInit(): void {
+    this.readOnly = this.route.snapshot.data?.['readOnly'] === true;
     this.activeSummaryKey = 'ALL';
     this.loadCategories();
     this.loadSearchOptions();
@@ -92,11 +99,9 @@ export class ReportSpecificationComponent implements OnInit {
     });
   }
 
-  onCategoryDropdownChange(): void {
-    this.showAllChecked = this.selectedCategoryId === 0;
-    this.syncActiveSummaryFromSelection();
-    this.loadSearchOptions();
-    this.reloadItems();
+  /** A category pill (not Total) or a searched equipment is narrowing the list: only then show Clear Filter. */
+  get hasActiveFilter(): boolean {
+    return this.activeSummaryKey !== 'ALL' || this.searchPicked;
   }
 
   onShowAllCheckChange(): void {
@@ -141,14 +146,6 @@ export class ReportSpecificationComponent implements OnInit {
     return match?.EqpCatId ?? 0;
   }
 
-  private syncActiveSummaryFromSelection(): void {
-    if (this.selectedCategoryId === 0) {
-      this.activeSummaryKey = 'ALL';
-      return;
-    }
-    const cat = this.categories.find((c) => c.EqpCatId === this.selectedCategoryId);
-    this.activeSummaryKey = cat?.EqpCatName?.trim() ?? null;
-  }
 
   private reloadItems(): void {
     this.loading = true;
@@ -160,6 +157,7 @@ export class ReportSpecificationComponent implements OnInit {
         next: (res) => {
           this.pager.reset();
           this.items = this.mapItems(res);
+          this.searchPicked = false;
           this.loading = false;
         },
         error: (e) => {
@@ -206,6 +204,7 @@ export class ReportSpecificationComponent implements OnInit {
         this.pager.reset();
         this.items = [this.mapItem(res)];
         this.searchInput = '';
+        this.searchPicked = true;
         this.loading = false;
       },
       error: (e) => {
@@ -216,6 +215,7 @@ export class ReportSpecificationComponent implements OnInit {
   }
 
   startEdit(itemId: number): void {
+    if (this.readOnly) return;
     this.editingItemId = itemId;
     this.selectedFile = null;
   }

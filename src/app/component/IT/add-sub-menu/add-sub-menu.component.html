@@ -15,14 +15,21 @@
 
       <button
         type="button"
-        class="show-btn accent-btn"
-        (click)="showForm = !showForm">
-        {{ showForm ? 'Hide Form' : 'Add New' }}
+        class="add-btn"
+        (click)="showForm = true">
+        + Add New
       </button>
     </div>
 
     <!-- Add form -->
-    <div class="form-card" *ngIf="showForm && selectedMenuId">
+    <div class="emis-modal-backdrop" *ngIf="showForm && selectedMenuId" (click)="showForm = false"></div>
+  <div class="emis-modal emis-modal--sm" *ngIf="showForm && selectedMenuId" role="dialog" aria-modal="true" aria-label="Add Sub Menu">
+    <div class="emis-modal-header">
+      <h5>Add Sub Menu</h5>
+      <button type="button" class="btn-close" aria-label="Close" (click)="showForm = false"></button>
+    </div>
+    <div class="emis-modal-body">
+      <div class="form-card">
       <div class="form-grid">
      
         <label class="field">
@@ -58,6 +65,8 @@
         </button>
       </div>
     </div>
+    </div>
+  </div>
 
     <app-dme-page-skeleton *ngIf="loading" type="table" [rows]="6" [cols]="5" />
 
@@ -100,7 +109,7 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
       </table>
-      <mat-paginator #paginator [pageSize]="10" [pageSizeOptions]="[10, 25, 50, 100]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="25" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
 
       <div class="empty-row" *ngIf="!subMenus.length">No sub-menus found for the selected menu.</div>
     </div>

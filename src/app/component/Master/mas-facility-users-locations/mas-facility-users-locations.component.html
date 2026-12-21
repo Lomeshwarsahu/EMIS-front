@@ -21,13 +21,20 @@
         <option *ngFor="let d of districts" [ngValue]="d.DP_DistrictID">{{ d.DBStart_Name_En }}</option>
       </select>
 
-      <button type="button" class="show-btn accent-btn" (click)="loadGrid()" [disabled]="loading">Show</button>
-      <button type="button" class="show-btn" (click)="showForm = !showForm">
-        {{ showForm ? 'Hide Form' : 'Add Location' }}
+      <button type="button" class="show-btn" (click)="loadGrid()" [disabled]="loading">Show Data</button>
+      <button type="button" class="add-btn" (click)="openForm()">
+        + Add Location
       </button>
     </div>
 
-    <div class="form-card" *ngIf="showForm">
+    <div class="emis-modal-backdrop" *ngIf="showForm" (click)="closeForm()"></div>
+  <div class="emis-modal" *ngIf="showForm" role="dialog" aria-modal="true" aria-label="Add Location">
+    <div class="emis-modal-header">
+      <h5>Add Location</h5>
+      <button type="button" class="btn-close" aria-label="Close" (click)="closeForm()"></button>
+    </div>
+    <div class="emis-modal-body">
+      <div class="form-card">
       <div class="form-grid">
         <label class="field">
           <span class="field-label">Location Name <em>*</em></span>
@@ -64,6 +71,8 @@
         </button>
       </div>
     </div>
+    </div>
+  </div>
 
     <app-dme-page-skeleton *ngIf="loading" type="table" [rows]="6" [cols]="5" />
 
@@ -97,7 +106,7 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
       </table>
-      <mat-paginator #paginator [pageSize]="10" [pageSizeOptions]="[10, 25, 50, 100]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="25" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
 
       <div class="empty-row" *ngIf="!dataSource.data.length">No records found. Select a filter and click Show.</div>
     </div>

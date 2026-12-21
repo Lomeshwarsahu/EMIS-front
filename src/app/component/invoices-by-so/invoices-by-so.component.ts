@@ -18,10 +18,7 @@ import { ActivatedRoute } from '@angular/router';
   <h2 class="page-title">Invoices by Supply Order</h2>
   <div class="datagrid">
     <div class="filters--compact" *ngIf="!poNoId">
-      <div class="filter-section">
-        <span class="filter-label">PO ID</span>
-        <input type="text" [(ngModel)]="searchPoId" placeholder="Enter PO ID" style="min-width:180px">
-      </div>
+      <input placeholder="PO ID" aria-label="PO ID" type="text" [(ngModel)]="searchPoId" style="min-width:180px">
       <button type="button" class="show-btn" (click)="loadInvoices()">Show Invoices</button>
     </div>
     <div class="header-info" *ngIf="headerData">
@@ -60,7 +57,7 @@ import { ActivatedRoute } from '@angular/router';
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
       </table>
       <div class="empty-row" *ngIf="!dataSource.data.length">Enter PO ID and click Show Invoices.</div>
-      <mat-paginator #paginator [pageSizeOptions]="[10,15,30]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSizeOptions]="[15, 30]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>`,

@@ -18,7 +18,7 @@
         </label>
       </div>
 
-      <button type="button" class="show-btn" (click)="exportToExcel()">Export Excel</button>
+      <button type="button" class="export-btn" (click)="exportToExcel()">Export Excel</button>
 
       <input type="text" class="search-input" placeholder="Search…" (keyup)="applyTextFilter($event)" />
     </div>
@@ -128,7 +128,7 @@
         </tr>
       </table>
 
-      <mat-paginator #paginator [pageSizeOptions]="[10, 20, 50]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

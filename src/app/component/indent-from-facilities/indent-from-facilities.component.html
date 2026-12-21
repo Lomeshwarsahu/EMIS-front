@@ -52,17 +52,13 @@
         type="button"
         class="clear-btn"
         (click)="clearFilters()"
-        [disabled]="loading">
-        Clear Filter
-      </button>
+        [disabled]="loading">Clear Filter</button>
 
       <button
         type="button"
-        class="show-btn accent-btn"
+        class="export-btn"
         (click)="exportExcel()"
-        [disabled]="loading || !dataSource.data.length">
-        Export
-      </button>
+        [disabled]="loading || !dataSource.data.length">Export Excel</button>
     </div>
 
     <div class="search-row" *ngIf="!loading && dataSource.data.length">
@@ -147,7 +143,7 @@
       <mat-paginator
         *ngIf="dataSource.data.length"
         #paginator
-        [pageSizeOptions]="[10, 15, 30, 50]"
+        [pageSizeOptions]="[25, 50, 100, 150]"
         showFirstLastButtons></mat-paginator>
     </div>
   </div>

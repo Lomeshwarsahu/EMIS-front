@@ -62,7 +62,7 @@ import { TenderSupplierDataDTO } from 'src/app/Model/models';
     MatTableExporterModule,
   ],
   templateUrl: './accepted-reort.component.html',
-  styleUrl: './accepted-reort.component.css',
+  styleUrls: ['../Suppliers/supplier-po-pages.shared.css', './accepted-reort.component.css'],
 })
 export class AcceptedReortComponent {
   Tenterlist: any[] = [];
@@ -145,22 +145,24 @@ isSupplierDisabled: boolean = false;
   }
 
   onSelectedItem(tenders: any) {
-    this.tender_id = tenders.tender_id;
+    this.tender_id = tenders?.tender_id ?? null;
      if (this.tender_id) {
     this.isSupplierDisabled = true;
     this.supplier_id = 0; // reset supplier
   } else {
     this.isSupplierDisabled = false;
   }
+    this.GetTenderSupplierData(); // auto-run as soon as a tender is picked / cleared
   }
   onSelectedItem1(supplier: any) {
-    this.supplier_id = supplier.supplier_id;
+    this.supplier_id = supplier?.supplier_id ?? null;
       if (this.supplier_id) {
     this.isTenderDisabled = true;
     this.tender_id = 0; // reset tender
   } else {
     this.isTenderDisabled = false;
   }
+    this.GetTenderSupplierData(); // auto-run as soon as a supplier is picked / cleared
   }
 
   //  https://localhost:7036/api/Contract/GetTenderSupplierData?FilterType=tender&TenderId=65

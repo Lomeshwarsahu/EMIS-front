@@ -28,17 +28,6 @@
   overflow: hidden;
 }
 
-.page-title {
-  margin: 0 0 8px;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-:host-context(html[data-theme='dark']) .page-title {
-  color: #f8fafc;
-}
-
 :host-context(html[data-theme='dark']) .it-page {
   --page-accent: #2563eb;
   --table-head-bg: #2563eb;
@@ -49,18 +38,25 @@
   color: #e2e8f0;
 }
 
-.datagrid {
+/*
+ * `.it-page > .datagrid` outranks the global styles.css rule
+ * (`.emis-page-content :is(.datagrid, ...)` → width: fit-content; flex: 0 1 auto),
+ * which shrank the grid — and the loading skeleton — to a small box.
+ */
+.it-page > .datagrid {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  max-height: none;
   width: 100%;
   overflow: hidden;
 }
 
+/* Loading skeleton fills the whole table area. */
 .datagrid > app-dme-page-skeleton {
-  display: block;
   flex: 1 1 auto;
+  width: 100%;
   min-height: 0;
 }
 
@@ -97,10 +93,11 @@
   max-width: 360px;
 }
 
-.table-wrap {
-  flex: 1 1 auto;
-  min-height: max(500px, calc(100vh - 220px));
-  height: 100%;
+/* Height follows the rows (no empty gap under a short list); scrolls when rows overflow. */
+.datagrid > .table-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
   width: 100%;
   overflow: auto;
   background: var(--table-cell-bg);
@@ -126,13 +123,23 @@
 :host ::ng-deep .it-grid .mat-header-cell {
   background: var(--table-head-bg) !important;
   color: var(--table-head-text) !important;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 12px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
+  vertical-align: middle;
   border-bottom: none !important;
-  padding: 10px 12px;
+  padding: 9px 12px;
+}
+
+/* Sortable headers: Material's container is left-aligned, so .text-center alone does nothing. */
+:host ::ng-deep .it-grid th.text-center .mat-sort-header-container {
+  justify-content: center;
+}
+
+:host ::ng-deep .it-grid .mat-sort-header-container {
+  align-items: center;
 }
 
 :host ::ng-deep .it-grid .mat-sort-header-container {
@@ -150,7 +157,7 @@
   color: #334155 !important;
   border-bottom: 1px solid var(--table-row-border) !important;
   padding: 8px 12px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 :host-context(html[data-theme='dark']) ::ng-deep .it-grid .mat-mdc-cell,
@@ -166,30 +173,6 @@
 :host-context(html[data-theme='dark']) ::ng-deep .it-grid .mat-mdc-row:hover,
 :host-context(html[data-theme='dark']) ::ng-deep .it-grid .mat-row:hover {
   background: rgba(37, 99, 235, 0.12);
-}
-
-.mc-name {
-  font-weight: 600;
-  color: #0f172a;
-}
-
-:host-context(html[data-theme='dark']) .mc-name {
-  color: #f8fafc;
-}
-
-.qty-badge {
-  display: inline-block;
-  min-width: 24px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  font-weight: 700;
-  font-size: 12px;
-}
-
-:host-context(html[data-theme='dark']) .qty-badge {
-  background: #1e293b;
-  color: #e2e8f0;
 }
 
 .status-pill {
@@ -247,6 +230,9 @@
 }
 
 .action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   height: 26px;
   padding: 0 8px;
   font-size: 11px;
@@ -279,15 +265,6 @@
 
 .btn-report:hover {
   background: #ea580c;
-}
-
-.btn-dl {
-  background: #0284c7;
-  color: #fff;
-}
-
-.btn-dl:hover {
-  background: #0369a1;
 }
 
 .show-btn {
@@ -358,7 +335,7 @@ mat-paginator {
 }
 
 /* Modal styles */
-.modal-backdrop {
+.indent-modal-backdrop {
   position: fixed;
   top: 0;
   left: 0;
@@ -368,7 +345,7 @@ mat-paginator {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 10050; /* above header/sidebar, same as other EMIS modals */
   padding: 16px;
 }
 

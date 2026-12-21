@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../../../environments/environment';
@@ -11,8 +12,9 @@ import {
   resolveLoginAuthorityId,
   resolveLoginUserId,
 } from '../../shared/session.util';
-import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ListPager } from 'src/app/helper/list-pager';
+import { pageMemory } from '../../shared/page-memory';
 
 interface FinancialYearOption {
   FinancialYearId: number;
@@ -36,6 +38,15 @@ interface PoReceiptBatch {
   ReceiptId?: number;
 }
 
+interface PoReceiptDeskMemory {
+  financialYearId: number;
+  itemCode: string;
+  receiptStatus: string;
+  searchText: string;
+  pageIndex: number;
+  pageSize: number;
+}
+
 interface PoReceiptDeskRow {
   PoItemId: number;
   PoId: number;
@@ -54,26 +65,52 @@ interface PoReceiptDeskRow {
 @Component({
   selector: 'app-purchase-order-receipts',
   standalone: true,
-  imports: [MatPaginatorModule, CommonModule, FormsModule, DmePageSkeletonComponent],
+  imports: [MatPaginatorModule, CommonModule, FormsModule, NgSelectModule, DmePageSkeletonComponent],
   templateUrl: './purchase-order-receipts.component.html',
   styleUrls: ['./purchase-order-receipts.component.css'],
 })
-export class PurchaseOrderReceiptsComponent implements OnInit {
+export class PurchaseOrderReceiptsComponent implements OnInit, OnDestroy {
   readonly pager = new ListPager();
   private readonly apiRoot = `${environment.apiUrl}/DMEOrder/`;
 
   financialYears: FinancialYearOption[] = [];
   itemOptions: PoEquipmentOption[] = [];
   rows: PoReceiptDeskRow[] = [];
+  totalCount = 0;
 
   selectedFinancialYearId = 0;
   selectedItemCode = '0';
+  /** '' = all, 'received', 'pending' (dispatched, not received), 'notdispatched' */
+  selectedReceiptStatus = '';
+  searchText = '';
+  readonly receiptStatusOptions = [
+    { value: '', label: 'All Status' },
+    { value: 'received', label: 'Received' },
+    { value: 'pending', label: 'Pending Receipt' },
+    { value: 'notdispatched', label: 'Not Dispatched' },
+  ];
+  private searchTimer?: ReturnType<typeof setTimeout>;
   loading = false;
   userId = 0;
   authorityId = '';
 
+  /** Restores filters + search + page + scroll when returning from Receipt Entry / Installation Report. */
+  private readonly memory = pageMemory<PoReceiptDeskMemory>('po-receipt-desk', () => ({
+    financialYearId: this.selectedFinancialYearId,
+    itemCode: this.selectedItemCode,
+    receiptStatus: this.selectedReceiptStatus,
+    searchText: this.searchText,
+    pageIndex: this.pager.index,
+    pageSize: this.pager.size,
+  }));
+
   get hasActiveFilter(): boolean {
-    return this.selectedFinancialYearId > 0 || (this.selectedItemCode !== '0' && !!this.selectedItemCode);
+    return (
+      this.selectedFinancialYearId > 0 ||
+      (this.selectedItemCode !== '0' && !!this.selectedItemCode) ||
+      !!this.selectedReceiptStatus ||
+      !!this.searchText.trim()
+    );
   }
 
   constructor(
@@ -87,25 +124,65 @@ export class PurchaseOrderReceiptsComponent implements OnInit {
     this.authorityId = resolveLoginAuthorityId();
     this.loadFinancialYears();
     this.loadItemOptions();
-    this.loadDesk();
+
+    const saved = this.memory.restored;
+    if (saved) {
+      this.selectedFinancialYearId = Number(saved.financialYearId) || 0;
+      this.selectedItemCode = saved.itemCode || '0';
+      this.selectedReceiptStatus = saved.receiptStatus || '';
+      this.searchText = saved.searchText || '';
+      this.pager.restore(saved.pageIndex, saved.pageSize);
+      this.loadDesk(false, true);
+    } else {
+      this.loadDesk();
+    }
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);
   }
 
   onFilterChange(): void {
     this.loadDesk();
   }
 
-  clearFilters(): void {
-    this.selectedFinancialYearId = 0;
-    this.selectedItemCode = '0';
+  /** Debounced server-side text search (PO no, item, supplier, consignee, dispatch/receipt no). */
+  onSearchChange(): void {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.loadDesk(), 400);
+  }
+
+  clearSearch(): void {
+    if (!this.searchText) return;
+    this.searchText = '';
+    clearTimeout(this.searchTimer);
     this.loadDesk();
   }
 
-  loadDesk(): void {
+  clearFilters(): void {
+    clearTimeout(this.searchTimer);
+    this.selectedFinancialYearId = 0;
+    this.selectedItemCode = '0';
+    this.selectedReceiptStatus = '';
+    this.searchText = '';
+    this.loadDesk();
+  }
+
+  onPageChange(e: PageEvent): void {
+    this.pager.onPage(e);
+    this.loadDesk(false);
+  }
+
+  /** Server-side paging: API returns only the current page (with batches) plus `totalCount`. */
+  loadDesk(resetPage = true, restoreScroll = false): void {
     if (!this.userId) {
       this.toastr.warning('Please login again — user id missing.');
       return;
     }
 
+    if (resetPage) {
+      this.pager.reset();
+    }
     this.loading = true;
     const authQ = this.authorityId ? `&authorityId=${encodeURIComponent(this.authorityId)}` : '';
     const yearQ = this.selectedFinancialYearId > 0 ? `&financialYearId=${this.selectedFinancialYearId}` : '';
@@ -113,21 +190,33 @@ export class PurchaseOrderReceiptsComponent implements OnInit {
       this.selectedItemCode && this.selectedItemCode !== '0'
         ? `&itemCode=${encodeURIComponent(this.selectedItemCode)}`
         : '';
+    const statusQ = this.selectedReceiptStatus ? `&receiptStatus=${this.selectedReceiptStatus}` : '';
+    const search = this.searchText.trim();
+    const searchQ = search ? `&search=${encodeURIComponent(search)}` : '';
 
     this.http
-      .get<PoReceiptDeskRow[]>(
-        `${this.apiRoot}po-receipt-desk?userId=${this.userId}${authQ}${yearQ}${itemQ}`,
+      .get<{ Items?: unknown; items?: unknown; TotalCount?: number; totalCount?: number }>(
+        `${this.apiRoot}po-receipt-desk?userId=${this.userId}${authQ}${yearQ}${itemQ}${statusQ}${searchQ}` +
+          `&page=${this.pager.index + 1}&pageSize=${this.pager.size}`,
       )
       .subscribe({
         next: (res) => {
-          this.pager.reset();
-          this.rows = this.mapRows(res);
+          this.rows = this.mapRows(res?.Items ?? res?.items);
+          this.totalCount = Number(res?.TotalCount ?? res?.totalCount ?? 0);
           this.loading = false;
+          if (restoreScroll) {
+            // Saved page no longer exists (e.g. row moved out of the filter after saving) → first page.
+            if (!this.rows.length && this.pager.index > 0) {
+              this.loadDesk(true);
+              return;
+            }
+            this.memory.restoreScroll();
+          }
         },
         error: (e) => {
           this.loading = false;
-          this.pager.reset();
           this.rows = [];
+          this.totalCount = 0;
           this.toastr.error(apiErrorMessage(e, 'Could not load PO receipt desk.'));
         },
       });
@@ -166,7 +255,6 @@ export class PurchaseOrderReceiptsComponent implements OnInit {
     this.http.get<FinancialYearOption[]>(`${this.apiRoot}financial-years`).subscribe({
       next: (res) => {
         this.financialYears = this.mapYears(res);
-        this.selectedFinancialYearId = 0;
       },
       error: (e) => this.toastr.error(apiErrorMessage(e, 'Could not load financial years.')),
     });
@@ -176,7 +264,6 @@ export class PurchaseOrderReceiptsComponent implements OnInit {
     this.http.get<PoEquipmentOption[]>(`${this.apiRoot}po-receipt-items`).subscribe({
       next: (res) => {
         this.itemOptions = this.mapItems(res);
-        this.selectedItemCode = '0';
       },
       error: (e) => this.toastr.error(apiErrorMessage(e, 'Could not load items.')),
     });
@@ -184,10 +271,10 @@ export class PurchaseOrderReceiptsComponent implements OnInit {
 
   private mapYears(raw: unknown): FinancialYearOption[] {
     const arr = Array.isArray(raw) ? raw : [];
-    return arr.map((r: Record<string, unknown>) => ({
-      FinancialYearId: Number(r['FinancialYearId'] ?? r['financialYearId'] ?? 0),
-      Year: String(r['Year'] ?? r['year'] ?? ''),
-    }));
+    return arr.map((r: Record<string, unknown>) => {
+      const id = Number(r['FinancialYearId'] ?? r['financialYearId'] ?? 0);
+      return { FinancialYearId: id, Year: String(r['Year'] ?? r['year'] ?? '') };
+    });
   }
 
   private mapItems(raw: unknown): PoEquipmentOption[] {

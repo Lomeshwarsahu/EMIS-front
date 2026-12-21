@@ -3,18 +3,14 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters filters--compact">
-      <button type="button" class="show-btn" [matMenuTriggerFor]="exportMenu">Export</button>
-      <mat-menu #exportMenu="matMenu">
-        <button mat-menu-item
-          (click)="exporter.exportTable('xlsx', { fileName: 'PerformanceCertificate', sheet: 'Performance' })">Excel</button>
-      </mat-menu>
+      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'PerformanceCertificate', sheet: 'Performance' })">Export Excel</button>
 
       <input type="text" class="search-input" placeholder="Search…" (keyup)="applyTextFilter($event)" />
     </div>
 
     <app-dme-page-skeleton *ngIf="loading" type="table" [rows]="8" [cols]="10" />
 
-    <div class="table-wrap" *ngIf="!loading">
+    <div class="table-wrap" [hidden]="loading">
       <table class="it-grid" mat-table matTableExporter [dataSource]="dataSource"
         #exporter="matTableExporter" matSort #sort="matSort">
 
@@ -113,7 +109,7 @@
           [style.background]="getRowBg(row)"></tr>
       </table>
 
-      <mat-paginator #paginator [pageSizeOptions]="[10, 20, 50]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
       <div class="empty-row" *ngIf="!performanceData.length">No records found.</div>
     </div>
   </div>
@@ -161,7 +157,8 @@
             <input type="checkbox" [(ngModel)]="leavyChecked" />
             <span>I have read the Performance Clause in Tender Document</span>
           </label>
-          <label class="field">
+          <!-- TEMPORARY OTP bypass (environment.skipAfterLoginOtp) — see documentation/dme-ems-migration/otp-bypass.md. -->
+          <label class="field" *ngIf="!skipOtp">
             <span class="field-label">Enter OTP</span>
             <div class="otp-row">
               <input type="text" [(ngModel)]="leavyOtp" placeholder="Enter OTP" />
@@ -246,7 +243,8 @@
           <span>I certify that all the performance reports of the above Purchase Order are attached in Nasti & verified by me</span>
         </label>
 
-        <div class="otp-row mt-2">
+        <!-- TEMPORARY OTP bypass (environment.skipAfterLoginOtp) — see documentation/dme-ems-migration/otp-bypass.md. -->
+        <div class="otp-row mt-2" *ngIf="!skipOtp">
           <label class="field-label">Enter OTP</label>
           <input type="text" [(ngModel)]="perfOtp" placeholder="Enter OTP" />
           <a class="link-action" (click)="sendPerfOtp()">Get OTP</a>

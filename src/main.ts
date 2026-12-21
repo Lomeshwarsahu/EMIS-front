@@ -1,4 +1,5 @@
 import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import { NavigationError, Router } from '@angular/router';
 import { AppModule } from './app/app.module';
 
 // Globally suppress all console output across the entire application
@@ -22,78 +23,130 @@ if (typeof window !== 'undefined' && window.console) {
   window.console.trace = noop;
 }
 
-// Splash screen (index.html): logos open big, then zoom out and fly into their
-// places in the login header while the background blurs away.
-const firstLoad = !sessionStorage.getItem('splashShown');
-const INTRO_MS = 4000; // lets the background video play before the hand-off
-const FLY_MS = 950;
-const splashStart = Date.now();
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+// Prepare the login page while the first-visit splash video plays.
+// Remove the splash as soon as both the video and Angular are ready.
+function waitForSplashVideo(): Promise<void> {
+  const video = document.querySelector<HTMLVideoElement>('#app-splash .splash-video');
+  if (document.documentElement.classList.contains('splash-seen') || !video ||
+      video.ended || video.error || video.dataset['splashComplete'] === 'true' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return Promise.resolve();
+  }
 
-/** Waits (max `timeoutMs`) for the login header logos to be laid out. */
-async function findHeaderLogos(timeoutMs: number): Promise<HTMLElement[] | null> {
-  const end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    const logos = Array.from(document.querySelectorAll<HTMLElement>('.gov-header .gov-logo'));
-    if (logos.length >= 2 && logos.every((el) => el.getBoundingClientRect().height > 0)) return logos;
+  return new Promise<void>((resolve) => {
+    // Skip unavailable or stalled playback instead of leaving the user waiting.
+    let timer: ReturnType<typeof setTimeout>;
+    const done = () => {
+      clearTimeout(timer);
+      video.removeEventListener('ended', done);
+      video.removeEventListener('error', done);
+      video.removeEventListener('splashcomplete', done);
+      video.removeEventListener('timeupdate', resetTimeout);
+      resolve();
+    };
+    const resetTimeout = () => {
+      clearTimeout(timer);
+      timer = setTimeout(done, 3000);
+    };
+    video.addEventListener('ended', done);
+    video.addEventListener('error', done);
+    video.addEventListener('splashcomplete', done);
+    video.addEventListener('timeupdate', resetTimeout);
+    resetTimeout();
+  });
+}
+
+const splashVideoComplete = waitForSplashVideo();
+
+const FLY_MS = 650;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+// Login header logos: [left = govt, right = CGMSC]. Polls briefly because the login view renders after bootstrap.
+async function findHeaderLogos(): Promise<HTMLElement[] | null> {
+  for (let t = 0; t < 800; t += 50) {
+    const left = document.querySelector<HTMLElement>('.gov-header .gov-logo:not(.gov-logo--wide)');
+    const right = document.querySelector<HTMLElement>('.gov-header .gov-logo--wide');
+    if (left && right && left.getBoundingClientRect().width && right.getBoundingClientRect().width) return [left, right];
     await wait(50);
   }
   return null;
 }
 
-/** Moves `el` (no transform applied) onto `target`'s rendered image box. */
-function flyTo(el: HTMLElement, target: HTMLElement): void {
-  const from = el.getBoundingClientRect();
+// Zoom each splash logo into the exact spot of its login-header twin (transform-origin is 0 0 in index.html).
+function flyTo(logo: HTMLElement, target: HTMLElement): void {
+  const from = logo.getBoundingClientRect();
   const to = target.getBoundingClientRect();
-  const img = target as HTMLImageElement;
-  // object-fit: contain — use the actually drawn image size inside the target box
-  const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : to.width / to.height;
-  const drawnW = Math.min(to.width, to.height * ratio);
-  const drawnH = drawnW / ratio;
-  const scale = drawnW / from.width;
-  // transform-origin is top-left, so move the top-left corner onto the drawn image's top-left
-  const dx = to.left + (to.width - drawnW) / 2 - from.left;
-  const dy = to.top + (to.height - drawnH) / 2 - from.top;
-  el.style.transformOrigin = '0 0';
-  el.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+  const scale = to.height / from.height;
+  logo.style.transition = `transform ${FLY_MS}ms cubic-bezier(.65, 0, .35, 1)`;
+  logo.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${scale})`;
 }
 
 async function hideSplash(): Promise<void> {
+  await splashVideoComplete;
   const splash = document.getElementById('app-splash');
   if (!splash) return;
-  sessionStorage.setItem('splashShown', '1');
-  const done = () => splash.remove();
+  // Keep this cookie because login/logout clear localStorage.
+  document.cookie = 'splashShown=1; max-age=31536000; path=/; SameSite=Lax';
 
-  if (!firstLoad) {
-    done();
-    return;
-  }
+  const targets = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : await findHeaderLogos();
+  const bg = splash.querySelector<HTMLElement>('.splash-bg');
+  const blur = splash.querySelector<HTMLElement>('.splash-blur');
+  if (bg) { bg.style.transition = `opacity ${FLY_MS}ms ease`; bg.style.opacity = '0'; }
+  if (blur) { blur.style.backdropFilter = 'blur(0)'; blur.style.setProperty('-webkit-backdrop-filter', 'blur(0)'); }
 
-  await wait(Math.max(0, INTRO_MS - (Date.now() - splashStart)));
-  const targets = await findHeaderLogos(1500);
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (!targets || reduceMotion) {
-    // Not on the login page (or reduced motion): plain fade out.
-    splash.classList.add('splash-hide');
+  if (targets) {
+    splash.querySelectorAll<HTMLElement>('.splash-divider, .splash-text, .splash-flag')
+      .forEach((el) => (el.style.opacity = '0'));
+    // Hide the real header logos until the flying copies land on them.
+    targets.forEach((t) => (t.style.visibility = 'hidden'));
+    splash.querySelectorAll<HTMLElement>('.splash-logo').forEach((logo) => {
+      flyTo(logo, targets[logo.dataset['target'] === 'right' ? 1 : 0]);
+    });
+    await wait(FLY_MS);
+    targets.forEach((t) => (t.style.visibility = ''));
+  } else {
+    // Other routes / reduced motion: plain fade.
+    splash.style.transition = 'opacity .4s ease';
+    splash.style.opacity = '0';
     await wait(400);
-    done();
-    return;
   }
+  splash.remove();
+}
 
-  const [leftTarget, rightTarget] = targets;
-  const logos = Array.from(splash.querySelectorAll<HTMLElement>('.splash-logo'));
-  targets.forEach((t) => (t.style.visibility = 'hidden'));
-  splash.querySelector('.splash-logos')?.classList.remove('intro');
-  void splash.offsetWidth; // apply the no-animation state before measuring
-  splash.classList.add('flying');
-  logos.forEach((el) => flyTo(el, el.dataset['target'] === 'left' ? leftTarget : rightTarget));
+// A tab opened before a deploy still runs the old build; its lazy pages (chunk-XXXX.js) are gone from
+// the server. Reload once into the target URL so the new build loads (helper defined in index.html).
+const CHUNK_LOAD_ERROR =
+  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|MIME type/i;
 
-  await wait(FLY_MS + 50);
-  targets.forEach((t) => (t.style.visibility = ''));
-  done();
+function watchLazyChunkErrors(router: Router): void {
+  router.events.subscribe((event) => {
+    if (!(event instanceof NavigationError)) return;
+    const message = String((event.error as { message?: string } | undefined)?.message ?? event.error ?? '');
+    if (!CHUNK_LOAD_ERROR.test(message)) return;
+    const reload = (window as unknown as { __emsaReloadForNewBuild?: (url?: string) => boolean }).__emsaReloadForNewBuild;
+    const target = router.serializeUrl(router.parseUrl(event.url));
+    const base = document.querySelector('base')?.getAttribute('href') ?? '/';
+    reload?.(base.replace(/\/$/, '') + target);
+  });
+}
+
+// First open sometimes stayed blank until a manual refresh: when startup failed we only removed the
+// splash, leaving an empty page, and console output is silenced above so the cause was invisible.
+// Now: keep the reason in sessionStorage ('emsaBootError', readable in DevTools → Application) and
+// reload once (same 15 s guard as the new-build reload, so it can never loop); hide the splash otherwise.
+function onBootstrapError(err: unknown): Promise<void> {
+  try {
+    const e = err as { message?: string; stack?: string } | undefined;
+    sessionStorage.setItem('emsaBootError', `${new Date().toISOString()} ${e?.message ?? String(err)}\n${e?.stack ?? ''}`.slice(0, 2000));
+  } catch { /* storage blocked */ }
+  const reload = (window as unknown as { __emsaReloadForNewBuild?: (url?: string) => boolean }).__emsaReloadForNewBuild;
+  if (reload?.()) return Promise.resolve();
+  return hideSplash();
 }
 
 platformBrowserDynamic().bootstrapModule(AppModule)
-  .then(hideSplash)
-  .catch(hideSplash);
+  .then((moduleRef) => {
+    watchLazyChunkErrors(moduleRef.injector.get(Router));
+    return hideSplash();
+  })
+  .catch(onBootstrapError);

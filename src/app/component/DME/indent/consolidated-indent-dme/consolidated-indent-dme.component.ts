@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatSort, MatSortModule, SortDirection } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,16 +12,12 @@ import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../../../environments/environment';
 import { apiErrorMessage, resolveLoginUserId } from '../../shared/session.util';
 import { DmePageSkeletonComponent } from '../../shared/dme-page-skeleton/dme-page-skeleton.component';
+import { pageMemory } from '../../shared/page-memory';
+import { FundHead, FundSubHead, mapFundHeads } from '../dme-fac-heads/dme-fac-heads.component';
 
 export interface FinancialYearOption {
   FinancialYearId: number;
   Year: string;
-}
-
-export interface BudgetHeadOption {
-  HeadId: number;
-  HeadNo: string;
-  HeadName: string;
 }
 
 export interface FacilityIndentRow {
@@ -35,6 +31,15 @@ export interface FacilityIndentRow {
   NosIndentQty: number;
   EStatus: string;
   UploadStatus: string;
+}
+
+interface AnnualIndentMemory {
+  financialYearId: number;
+  searchQuery: string;
+  pageIndex: number;
+  pageSize: number;
+  sortActive: string;
+  sortDirection: SortDirection;
 }
 
 @Component({
@@ -59,25 +64,29 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
 
   private readonly orderApi = `${environment.apiUrl}/DMEOrder/`;
 
+  /** Same columns/order as legacy ConsolidatedIndentDME_MC.aspx. */
   displayedColumns = [
     'sno',
-    'indentId',
     'mcName',
     'consolidatedDate',
     'asLetterNo',
     'asDate',
     'dispatchNo',
+    'dispatchDate',
     'nosIndentQty',
     'eStatus',
     'uploadStatus',
-    'actions',
+    'addIndent',
+    'indentReport',
+    'download',
   ];
 
   dataSource = new MatTableDataSource<FacilityIndentRow>([]);
   allRows: FacilityIndentRow[] = [];
 
   financialYears: FinancialYearOption[] = [];
-  budgetHeads: BudgetHeadOption[] = [];
+  /** Finance fund heads with their sub heads (read-only for DME). */
+  fundHeads: FundHead[] = [];
 
   selectedFinancialYearId = 0;
   searchQuery = '';
@@ -87,30 +96,51 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
   // New Indent Modal
   showNewModal = false;
   newFinancialYearId = 0;
-  newBudgetId = 0;
+  newMainHeadId = 0;
+  newSubHeadId = 0;
   newIndentDateIso = '';
   newAsLetterNo = '';
   newAsDateIso = '';
   saving = false;
 
+  /** Restores year + search + page + sort + scroll when returning from Add Items / Indent Report. */
+  private readonly memory = pageMemory<AnnualIndentMemory>('annual-indent', () => ({
+    financialYearId: this.selectedFinancialYearId,
+    searchQuery: this.searchQuery,
+    pageIndex: this.paginator?.pageIndex ?? 0,
+    pageSize: this.paginator?.pageSize ?? 25,
+    sortActive: this.sort?.active ?? '',
+    sortDirection: this.sort?.direction ?? '',
+  }));
+
+  /** New Annual Indent may only be raised for the latest two financial years. */
+  get newIndentFinancialYears(): FinancialYearOption[] {
+    return this.financialYears.filter((y) => y.FinancialYearId > 0).slice(0, 2);
+  }
+
   constructor(
     private readonly http: HttpClient,
     private readonly toastr: ToastrService,
     private readonly router: Router,
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.userId = resolveLoginUserId();
     this.loadFinancialYears();
-    this.loadBudgetHeads();
-    this.show();
+    this.loadFundHeads();
+    const saved = this.memory.restored;
+    if (saved) {
+      this.selectedFinancialYearId = Number(saved.financialYearId) || 0;
+      this.searchQuery = saved.searchQuery || '';
+    }
+    this.show(saved ?? undefined);
   }
 
   ngOnDestroy(): void {
     document.body.classList.remove('emis-modal-open');
   }
 
-  show(): void {
+  show(restore?: AnnualIndentMemory): void {
     if (!this.userId) {
       this.toastr.warning('Please login again — user id missing.');
       return;
@@ -125,6 +155,10 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
           this.allRows = this.mapIndents(res);
           this.applyFilter();
           this.loading = false;
+          if (restore) {
+            // Table (and MatSort) render after loading=false; apply on the next tick.
+            setTimeout(() => this.applyRestoredView(restore));
+          }
         },
         error: (e) => {
           this.loading = false;
@@ -153,6 +187,24 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
     if (this.paginator) this.dataSource.paginator = this.paginator;
   }
 
+  private applyRestoredView(saved: AnnualIndentMemory): void {
+    if (this.sort) {
+      this.dataSource.sort = this.sort;
+      if (saved.sortActive && saved.sortDirection) {
+        this.sort.active = saved.sortActive;
+        this.sort.direction = saved.sortDirection;
+        this.sort.sortChange.emit({ active: saved.sortActive, direction: saved.sortDirection });
+      }
+    }
+    if (this.paginator) {
+      this.paginator.pageSize = saved.pageSize || this.paginator.pageSize;
+      this.paginator.pageIndex = saved.pageIndex || 0;
+      // Re-assigning makes MatTableDataSource re-slice with the restored page (clamped to last page).
+      this.dataSource.paginator = this.paginator;
+    }
+    this.memory.restoreScroll();
+  }
+
   onSearchChange(): void {
     this.applyFilter();
   }
@@ -163,13 +215,21 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
     this.show();
   }
 
+  get selectedSubHeads(): FundSubHead[] {
+    return this.fundHeads.find((h) => h.MHID === this.newMainHeadId)?.SubHeads ?? [];
+  }
+
   hasActiveFilters(): boolean {
     return !!this.searchQuery.trim() || this.selectedFinancialYearId > 0;
   }
 
   openNewIndent(): void {
-    this.newFinancialYearId = this.selectedFinancialYearId || this.financialYears[0]?.FinancialYearId || 0;
-    this.newBudgetId = 0;
+    const allowed = this.newIndentFinancialYears;
+    this.newFinancialYearId = allowed.some((y) => y.FinancialYearId === this.selectedFinancialYearId)
+      ? this.selectedFinancialYearId
+      : allowed[0]?.FinancialYearId || 0;
+    this.newMainHeadId = 0;
+    this.newSubHeadId = 0;
     this.newIndentDateIso = this.todayIso();
     this.newAsLetterNo = '';
     this.newAsDateIso = '';
@@ -183,8 +243,8 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
   }
 
   saveNewIndent(): void {
-    if (!this.newBudgetId || !this.newFinancialYearId) {
-      this.toastr.warning('Select Financial Year and Fund/Budget.');
+    if (!this.newMainHeadId || !this.newFinancialYearId) {
+      this.toastr.warning('Select Financial Year and Fund/Budget Head.');
       return;
     }
     if (!this.newIndentDateIso || !this.newAsLetterNo.trim() || !this.newAsDateIso) {
@@ -196,7 +256,8 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
     this.http
       .post(`${this.orderApi}facility-indents`, {
         UserId: this.userId,
-        BudgetId: this.newBudgetId,
+        MHID: this.newMainHeadId,
+        SHID: this.selectedSubHeads.length ? this.newSubHeadId : 0,
         FinancialYearId: this.newFinancialYearId,
         IndentDate: this.fromIsoDate(this.newIndentDateIso),
         AsLetterNo: this.newAsLetterNo.trim(),
@@ -302,26 +363,26 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
     if (!data.length) return;
 
     const headers = [
-      'S.No',
-      'Indent Id',
+      'S.no',
       'MC/MCH Name',
-      'Indent Date',
+      'Indent Initiation Date',
       'AS Letter No',
-      'AS Date',
-      'Dispatch No',
+      'AS Letter Date',
+      'Letter No/Dispatch No',
+      'Dispatch Date',
       'No of Items',
-      'Status',
-      'Upload Status',
+      'Indent Status',
+      'AI Letter Upload',
     ];
 
     const rows = data.map((r, i) => [
       i + 1,
-      r.IndentId,
       `"${(r.McName || '').replace(/"/g, '""')}"`,
       `"${(r.ConsolidatedDate || '').replace(/"/g, '""')}"`,
       `"${(r.AsLetterNo || '').replace(/"/g, '""')}"`,
       `"${(r.AsDate || '').replace(/"/g, '""')}"`,
       `"${(r.DispatchNo || '').replace(/"/g, '""')}"`,
+      `"${(r.DispatchDate || '').replace(/"/g, '""')}"`,
       r.NosIndentQty,
       `"${(r.EStatus || '').replace(/"/g, '""')}"`,
       `"${(r.UploadStatus || '').replace(/"/g, '""')}"`,
@@ -357,18 +418,14 @@ export class ConsolidatedIndentDmeComponent implements OnInit, OnDestroy {
     });
   }
 
-  private loadBudgetHeads(): void {
-    this.http.get<unknown[]>(`${this.orderApi}budget-heads`).subscribe({
+  private loadFundHeads(): void {
+    // Only the heads Finance has allotted to this DME login.
+    this.http.get<unknown>(`${this.orderApi}fund-heads?userId=${this.userId}`).subscribe({
       next: (res) => {
-        const arr = Array.isArray(res) ? res : [];
-        this.budgetHeads = arr.map((item: any) => ({
-          HeadId: Number(item.headId ?? item.HeadId ?? 0),
-          HeadNo: String(item.headNo ?? item.HeadNo ?? ''),
-          HeadName: String(item.headName ?? item.HeadName ?? ''),
-        }));
+        this.fundHeads = mapFundHeads(res);
       },
       error: () => {
-        this.budgetHeads = [];
+        this.fundHeads = [];
       },
     });
   }

@@ -1,6 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
-import { ChangeDetectorRef, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, OnInit, ViewChild } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -63,9 +62,9 @@ import { ExtensionEHODTO } from 'src/app/Model/models';
     MatTableExporterModule,
   ],
   templateUrl: './extension-hodetail.component.html',
-  styleUrl: './extension-hodetail.component.css',
+  styleUrls: ['../Suppliers/supplier-po-pages.shared.css', './extension-hodetail.component.css'],
 })
-export class ExtensionHODetailComponent {
+export class ExtensionHODetailComponent implements OnInit, AfterViewInit {
   dispatchData: ExtensionEHODTO[] = [];
   dataSource!: MatTableDataSource<ExtensionEHODTO>;
   @ViewChild('paginator') paginator!: MatPaginator;
@@ -102,10 +101,16 @@ export class ExtensionHODetailComponent {
 
   ngOnInit() {
     this.route.queryParamMap.subscribe((params) => {
-      this.onlyExtensionRequests = params.get('onlyExtensionRequests') === 'true';
+      this.onlyExtensionRequests =
+        params.get('onlyExtensionRequests') === 'true' || this.route.snapshot.data['onlyExtensionRequests'] === true;
     });
-    // this.GETGetPODetails();
     this.GetSupplierlist();
+    this.GETExtensionEHODetails(); // load all rows up front; no filter needed
+  }
+
+  ngAfterViewInit() {
+    this.dataSource.paginator = this.paginator;
+    this.dataSource.sort = this.sort;
   }
   GetSupplierlist() {
     this.api.get('ExtensionEHO/Supplierlist').subscribe({
@@ -119,10 +124,8 @@ export class ExtensionHODetailComponent {
     });
   }
   onSelectSupplier(supplier: any) {
-    console.log('Selected Supplier ID:', supplier.supplier_id);
-    this.supplierid = supplier.supplier_id;
-    // const selectedSupplierObj = this.Supplierlist.find(s => s.supplier_id === supplier);
-    // console.log('Selected Supplier Object:', selectedSupplierObj);
+    this.supplierid = supplier?.supplier_id ?? '';
+    this.GETExtensionEHODetails(); // reload as soon as the supplier filter changes (or is cleared)
   }
   // https://localhost:7036/api/ExtensionEHO/ExtensionEHODetails?supplierid=38
   GETExtensionEHODetails() {
@@ -130,7 +133,8 @@ export class ExtensionHODetailComponent {
       this.spinner.show();
 
       const params = {
-        supplierid: this.supplierid || 0,
+        // Empty = all suppliers. "0" would add a supplier_id=0 filter and return nothing.
+        supplierid: this.supplierid || '',
         onlyExtensionRequests: this.onlyExtensionRequests ? 'true' : 'false',
       };
       this.api.get('ExtensionEHO/ExtensionEHODetails', { params }).subscribe(

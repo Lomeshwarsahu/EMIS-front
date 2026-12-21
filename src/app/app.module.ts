@@ -20,6 +20,7 @@ import { LogoutComponent } from './component/auth/logout/logout.component';
 import { ToastrModule } from 'ngx-toastr';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
+import { MAT_PAGINATOR_DEFAULT_OPTIONS } from '@angular/material/paginator';
 import { APP_BASE_HREF } from '@angular/common';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { CommonModule } from '@angular/common';
@@ -28,6 +29,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { Registration } from './component/auth/registration/registration';
 import { AppSidebarComponent } from './component/layout/app-sidebar/app-sidebar.component';
+import { SupplierPageSkeletonComponent } from './component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
 import { AppSanitizeInputDirective } from './directives/sanitize-input.directive';
 import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
 import { authInterceptor } from './service/authentication/authInterceptor';
@@ -61,6 +63,7 @@ import { restoreSessionFromOtherTabs } from './service/authentication/session-sy
     GoogleMapsModule,
     MatTableExporterModule, MatButtonModule,
     AppSidebarComponent,
+    SupplierPageSkeletonComponent,
     AppSanitizeInputDirective,
     ToastrModule.forRoot({
       positionClass: 'toast-top-right',
@@ -76,6 +79,8 @@ import { restoreSessionFromOtherTabs } from './service/authentication/session-sy
     }),
 ], providers: [DatePipe, 
       { provide: APP_BASE_HREF, useValue: '/EMSA/' },
+      // Every table shows 25 rows per page unless its paginator sets [pageSize] itself
+      { provide: MAT_PAGINATOR_DEFAULT_OPTIONS, useValue: { pageSize: 25 } },
       provideAppInitializer(restoreSessionFromOtherTabs),
          provideHttpClient(withInterceptors([authInterceptor])),
       provideHttpClient(withInterceptorsFromDi()),

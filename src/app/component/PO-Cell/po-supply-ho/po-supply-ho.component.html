@@ -33,7 +33,7 @@
                             </div> -->
                         </div>
                         <div class="d-flex justify-content-center mt-3">
-                            <button type="submit" class="btn btn-primary mt-3 me-2" (click)="GETExtensionEHODetails()">Show</button>
+                            <button type="submit" class="show-btn" (click)="GETExtensionEHODetails()">Show Data</button>
                             <!-- <button type="submit" class="btn btn-primary mt-3 ">Cancel</button> -->
 
                         </div>
@@ -59,13 +59,7 @@
     
                   <div class="export-menu-container m-2">
     
-                    <button type="button" class="btn border rounded btn-outline-secondary" mat-button
-                      [matMenuTriggerFor]="exportMenu">Export</button>
-                    <mat-menu #exportMenu="matMenu">
-                      <button mat-menu-item
-                        (click)="exporter.exportTable('xlsx', { fileName: 'PODetails', sheet: 'PODetails', Props: { Author: 'cgmsc' }})">Excel</button>
-                     
-                    </mat-menu>
+                    <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'PODetails', sheet: 'PODetails', Props: { Author: 'cgmsc' }})">Export Excel</button>
                   </div>
                 </div>
                 <div class="table-responsive">
@@ -127,7 +121,7 @@
                     <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
                     <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
                   </table>
-                  <mat-paginator #paginator [pageSizeOptions]="[5,10, 15, 30]" showFirstLastButtons></mat-paginator>
+                  <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
                 </div>
               </div>
             </div>
