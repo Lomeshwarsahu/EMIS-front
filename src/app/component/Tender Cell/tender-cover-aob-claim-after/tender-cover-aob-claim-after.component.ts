@@ -6,13 +6,14 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from 'src/app/service/api.service';
+import { DateInputDirective } from '../../../directives/date-input.directive';
 
 // Legacy: EMSRole/Tender/TenderCoverAObClaimAfter.aspx
 // ("Final Cover A Summary Sheet after Claim Objection", sidebar: Tender -> Finalization of Cover A)
 @Component({
   selector: 'app-tender-cover-aob-claim-after',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule],
+  imports: [DateInputDirective, CommonModule, FormsModule, NgSelectModule],
   templateUrl: './tender-cover-aob-claim-after.component.html',
   styleUrls: [
     '../../Suppliers/supplier-po-pages.shared.css',
@@ -54,6 +55,19 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
   }
 
   // Legacy btnSave_Click ("Show")
+  // Picking a tender loads it at once (no Show Data button); clearing hides the data
+  onTenderChange(id: any) {
+    this.tenderId = id;
+    if (!id) {
+      this.closePopup();
+      this.shown = false;
+      this.header = null;
+      this.bidders = [];
+      return;
+    }
+    this.show();
+  }
+
   show() {
     if (!this.tenderId) {
       this.toastr.warning('---Select Tender---');
