@@ -34,11 +34,12 @@ import {
 } from 'src/app/Model/models';
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { DateInputDirective } from '../../../directives/date-input.directive';
+import { PaperSaveButtonComponent } from '../../paper-save-button/paper-save-button.component';
 
 @Component({
   selector: 'app-tender-details-price-entry-gem',
    standalone: true,
-  imports: [DateInputDirective, 
+  imports: [PaperSaveButtonComponent, DateInputDirective, 
     NgSelectModule,
     CommonModule,
     FormsModule,
@@ -194,14 +195,17 @@ CoverB:this.formatDate(data.CoverB),
   GetLinkedItems(tid: any) {
     // https://localhost:7036/api/BME/GetSupplierParticipationDetails/680/0
     // https://localhost:7036/api/BME/GetSupplierParticipationDetails/680/2
-    debugger;
+    this.expandedElement = null;
+    // Legacy PopulatePriceFound(): COVERC lists only items with a bidder cleared in Cover B and demo; GeM lists the tender's items
+    const url = this.isCoverC ? `BME/GetPriceEntryItems/${tid}` : `BME/GetSupplierParticipationDetails/${tid}/2`;
     try {
       this.spinner.show();
-      this.api.get(`BME/GetSupplierParticipationDetails/${tid}/${2}`).subscribe(
+      this.api.get(url).subscribe(
         (res: any) => {
           this.dispatchData = res.map(
             (item: TenderSupplierParticipationDto, index: number) => ({
               ...item,
+              ItemCodeAsPerTender: item.ItemCodeAsPerTender ?? item.ItemCode,
               sno: index + 1,
             }),
           );
@@ -313,33 +317,121 @@ toggleDetails(element: any) {
 }
 
 GetLiveTenderPriceDetails(tenderItemId: any) {
-
-
-  this.liveTenderPrices = []; 
-  this.spinner.show();
-  
- 
-  this.api.get(`BME/GetLiveTenderPrice/${tenderItemId}`).subscribe({
+  this.liveTenderPrices = [];
+  this.bidSuppliers = [];
+  this.resetPriceForm();
+  this.loadPrices(tenderItemId);
+  // Legacy ddlsupplier: only the bidders of this item
+  this.api.get(`BME/GetPriceBidSuppliers/${tenderItemId}`).subscribe({
     next: (res: any) => {
-     
-      this.liveTenderPrices = res.map((p: any) => {
-        if (p.FDate && p.FDate.includes('/')) {
-          const parts = p.FDate.split('/'); // ["26", "01", "2024"]
-          p.FDate = `${parts[2]}-${parts[1]}-${parts[0]}`; // "2024-01-26"
-        }
-        return p;
-      });
-      this.spinner.hide();
-      console.log('Live Tender Data Loaded:', res);
+      if (this.expandedElement?.TenderItemId === tenderItemId) this.bidSuppliers = res || [];
     },
-    error: (err) => {
-      console.error('API Error:', err);
-      this.liveTenderPrices = [];
-      this.spinner.hide();
-    }
+    error: (err: any) => this.toastr.error(err?.error?.message || 'Failed to load suppliers'),
   });
 }
 
+private loadPrices(tenderItemId: any, showLoader = true, selectNext = false) {
+  if (showLoader) this.spinner.show();
+  this.api.get(`BME/GetLiveTenderPrice/${tenderItemId}`).subscribe({
+    next: (res: any) => {
+      this.spinner.hide();
+      // Ignore a late answer for a row that is no longer open
+      if (this.expandedElement?.TenderItemId !== tenderItemId) return;
+      this.liveTenderPrices = res || [];
+      // After an add: the next supplier without a price is ready in the add row
+      if (selectNext && !this.form.TPriceId && !this.form.SupplierId) {
+        this.form.SupplierId = this.availableSuppliers[0]?.SupplierId ?? null;
+      }
+    },
+    error: (err: any) => {
+      this.spinner.hide();
+      this.toastr.error(err?.error?.message || 'Failed to load prices');
+    },
+  });
+}
+
+// Legacy gvBatches add / edit row. CMC and PDFs exist only on tender_details_PriceEntry (COVERC), not on the GeM page.
+readonly gstOptions = [0, 5, 12, 18, 28];
+readonly cmcYears = ['1st', '2nd', '3rd', '4th', '5th'];
+bidSuppliers: any[] = [];
+form: any = this.emptyForm();
+
+get isCoverC() {
+  return this.route.snapshot.data['mode'] === 'COVERC';
+}
+
+// Suppliers who already have a price for this item are not offered again
+// (by name too: the supplier master can hold the same firm under two ids)
+get availableSuppliers() {
+  const key = (name: string) => (name || '').trim().toLowerCase();
+  return this.bidSuppliers.filter(
+    (s) => !this.liveTenderPrices.some((p) => p.SupplierId === s.SupplierId || key(p.SupplierName) === key(s.SupplierName)),
+  );
+}
+
+private emptyForm() {
+  return { TPriceId: 0, SupplierId: null, BasicRate: null, Gst: null, cmc: [null, null, null, null, null], reagentFile: null, accFile: null, saving: false };
+}
+
+resetPriceForm() {
+  this.form = this.emptyForm();
+}
+
+// Legacy edit: supplier, rate and GST stay locked; only CMC and PDFs change
+editPrice(p: any) {
+  this.form = {
+    ...this.emptyForm(),
+    TPriceId: p.TPriceId,
+    cmc: [p.Cmc1, p.Cmc2, p.Cmc3, p.Cmc4, p.Cmc5],
+  };
+}
+
+onPriceFile(kind: 'reagentFile' | 'accFile', event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0] || null;
+  const problem = !file ? '' : !/\.pdf$/i.test(file.name) ? 'Please upload pdf file only.' : file.size > 3000000 ? "You can't upload a file of more than 3 MB." : '';
+  if (problem) {
+    this.toastr.warning(problem);
+    input.value = '';
+  }
+  this.form[kind] = problem ? null : file;
+}
+
+savePrice(element: any, btn: PaperSaveButtonComponent) {
+  const f = this.form;
+  if (!f.TPriceId) {
+    if (!f.SupplierId) return void this.toastr.warning('Select Supplier');
+    if (!f.BasicRate || Number(f.BasicRate) <= 0) return void this.toastr.warning('Enter Basic Rate');
+    if (f.Gst === null) return void this.toastr.warning('Select GST %');
+  }
+  if (f.cmc.some((v: any) => Number(v) < 0)) return void this.toastr.warning('CMC cannot be negative');
+
+  const fd = new FormData();
+  fd.append('TPriceId', String(f.TPriceId));
+  fd.append('TenderItemId', String(element.TenderItemId));
+  if (!f.TPriceId) {
+    fd.append('SupplierId', String(f.SupplierId));
+    fd.append('BasicRate', String(f.BasicRate));
+    fd.append('Gst', String(f.Gst));
+  }
+  // Blank CMC year is saved as 0
+  f.cmc.forEach((v: any, i: number) => fd.append(`Cmc${i + 1}`, String(Number(v))));
+  if (f.reagentFile) fd.append('FileUploadReagent', f.reagentFile);
+  if (f.accFile) fd.append('FileUploadAccessories', f.accFile);
+
+  // The button itself shows "Saved" (paper plane) once the API has confirmed; the row is locked meanwhile
+  f.saving = true;
+  btn.run(this.api.post1('BME/SavePriceBid', fd)).then(
+    () => {
+      if (this.form === f) this.resetPriceForm();
+      if (this.expandedElement === element) this.loadPrices(element.TenderItemId, false, !f.TPriceId);
+    },
+    (err: any) => {
+      f.saving = false;
+      this.toastr.error(err?.error?.message || 'Failed to save price');
+    },
+  );
+}
 
 // Accepting needs CMC years, negotiation price/date and PDFs; that form lives on the Price Accept page (legacy btnaccepted_Click).
 Acepted(element:any){

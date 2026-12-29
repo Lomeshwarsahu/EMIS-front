@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NgSelectModule } from '@ng-select/ng-select';
@@ -143,6 +143,7 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
     });
   }
 
+  @HostListener('document:keydown.escape')
   closePopup() {
     this.popupBidder = null;
     this.popupItems = [];
@@ -213,14 +214,16 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
       this.toastr.warning('Cover B Open Date Required');
       return;
     }
+    const tenderId = this.tenderId;
     this.spinner.show();
     this.api.post1('Tendercell/FinalizeCoverA', { TenderId: this.tenderId, CoverBDate: this.coverBDate }).subscribe({
       next: async (res: any) => {
         this.spinner.hide();
         this.coverBDate = '';
-        // Reload after the animation, so the loading spinner does not cover it.
         await showSuccess(res?.message || 'COVER-A Final Summary Sheet Updated Successfully', true);
-        this.load();
+        // Finalize is once only: the tender leaves the list
+        this.tenderList = this.tenderList.filter((t) => t.TenderId !== tenderId);
+        this.onTenderChange(null);
       },
       error: (err: any) => {
         this.spinner.hide();

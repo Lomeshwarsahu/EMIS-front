@@ -10,6 +10,7 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { FreezeButtonComponent, lockShown } from '../../freeze-button/freeze-button.component';
 import { DateInputDirective } from '../../../directives/date-input.directive';
 export interface IndentFacilityDetail {
   UserId: number | null;
@@ -24,6 +25,7 @@ export interface IndentFacilityDetail {
   DispatchNo: string | null;
   ASLetterNo: string | null;
   ASDate: string | null;
+  IsApproved?: string | null;
 }
 export interface EquipmentDropdownItem {
   ItemId: number;
@@ -50,7 +52,7 @@ export interface SavedIndentItem {
 @Component({
   selector: 'app-dmefacapprove',
   standalone: true,
-  imports: [DateInputDirective, CommonModule,FormsModule,MatTableModule,MatSortModule,
+  imports: [FreezeButtonComponent, DateInputDirective, CommonModule,FormsModule,MatTableModule,MatSortModule,
     MatPaginatorModule,],
   templateUrl: './dmefacapprove.component.html',
   styleUrl: './dmefacapprove.component.css',
@@ -90,6 +92,7 @@ otpSent = false;
 otpTimerSeconds = 0;
 private otpTimerId: ReturnType<typeof setInterval> | null = null;
 isFreezeModalOpen = false;
+frozen = false;
 
 freezeForm = {
   mobileNo: '',
@@ -226,6 +229,7 @@ onEquipmentChange(): void {
       next: (res: any) => {
         const data: IndentFacilityDetail | null = Array.isArray(res) ? (res[0] ?? null) : (res ?? null);
         this.indentFacility = data;
+        this.frozen = data?.IsApproved === 'Y'; // already sent to CGMSC: the button stays locked
         this.indentNumberDisplay = data?.IndentNo || data?.DispatchNo || '';
         this.indentDateDisplay = data?.ConsolidatedDate || '';
         this.indentFromDisplay = data?.UserName || '';
@@ -491,10 +495,12 @@ onForwardToCGMSC(): void {
 
   this.spinner.show();
   this.api.post('DMEIndent/FreezeAndSendToCGMSC', formData).subscribe({
-    next: (res: any) => {
+    next: async (res: any) => {
       this.spinner.hide();
       this.toastr.success(res?.message || 'Uploaded Successfully.');
+      this.frozen = true; // the page's Freez button locks, then the list opens
       this.closeFreezeModal();
+      await lockShown();
 
       if (res?.directorateId === 12) {
         this.router.navigate(['/ConsolidatedIndentDMEApp']);

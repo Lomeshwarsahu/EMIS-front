@@ -31,8 +31,29 @@ tr.detail-row {
   min-width: 100%;
 }
 
-.price-grid th {
+.detail-section .price-grid thead th {
   position: static;
+}
+
+.price-grid .supplier-cell {
+  min-width: 220px;
+}
+
+.price-grid .action-cell {
+  white-space: nowrap;
+}
+
+.price-grid .action-cell :is(button, app-paper-save-button) + button {
+  margin-left: 6px;
+}
+
+.cell-input.sm {
+  width: 76px;
+}
+
+.file-input {
+  max-width: 160px;
+  font-size: 11px;
 }
 
 tr.expanded-row td {

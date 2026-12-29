@@ -94,7 +94,7 @@
                   type="button"
                   [attr.aria-expanded]="expandedElement === element"
                   (click)="toggleDetails(element); $event.stopPropagation()">
-                  {{ expandedElement === element ? 'Hide' : 'View' }}
+                  {{ expandedElement === element ? 'Hide' : 'View / Add' }}
                   <i class="bi" [ngClass]="expandedElement === element ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
                 </button>
               </td>
@@ -105,7 +105,7 @@
               <td mat-cell *matCellDef="let element" [attr.colspan]="displayedColumns.length" class="detail-cell">
                 <div class="detail-container" [@detailExpand]="element === expandedElement ? 'expanded' : 'collapsed'">
                   <div class="price-card" *ngIf="element === expandedElement">
-                    <h4 class="price-card-title">Live Financial Pricing (Item Reference ID: {{ element.TenderItemId }})</h4>
+                    <h4 class="price-card-title">Price Details: {{ element.ItemName }}</h4>
                     <table class="po-grid price-grid">
                       <thead>
                         <tr>
@@ -113,21 +113,95 @@
                           <th class="text-start">Supplier Name</th>
                           <th class="text-end">Basic Rate</th>
                           <th class="text-center">GST (%)</th>
+                          <ng-container *ngIf="isCoverC">
+                            <th class="text-end" *ngFor="let y of cmcYears">CMC {{ y }} Yr</th>
+                            <th class="text-center">Reagent</th>
+                            <th class="text-center">Accessories</th>
+                          </ng-container>
                           <th class="text-center">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr *ngFor="let p of liveTenderPrices">
                           <td class="text-center">{{ p.SlNo }}</td>
-                          <td class="text-start wrap-cell">{{ p.SupplierName }}</td>
+                          <td class="text-start wrap-cell supplier-cell">{{ p.SupplierName }}</td>
                           <td class="text-end">₹{{ p.BasicRate | number: '1.2-2' }}</td>
                           <td class="text-center">{{ p.Gst }}%</td>
+                          <ng-container *ngIf="form.TPriceId === p.TPriceId; else viewRow">
+                            <ng-container *ngIf="isCoverC">
+                              <td class="text-end" *ngFor="let y of cmcYears; let k = index">
+                                <input type="number" min="0" placeholder="0" class="cell-input sm" [attr.aria-label]="'CMC ' + y + ' year'" [(ngModel)]="form.cmc[k]" [name]="'cmc' + k" [disabled]="form.saving">
+                              </td>
+                              <td class="text-center">
+                                <input type="file" accept=".pdf" class="file-input" [disabled]="form.saving" aria-label="Reagent PDF" (change)="onPriceFile('reagentFile', $event)">
+                              </td>
+                              <td class="text-center">
+                                <input type="file" accept=".pdf" class="file-input" [disabled]="form.saving" aria-label="Accessories PDF" (change)="onPriceFile('accFile', $event)">
+                              </td>
+                            </ng-container>
+                            <td class="text-center action-cell">
+                              <app-paper-save-button #updateBtn label="Update" (pressed)="savePrice(element, updateBtn)" />
+                              <button type="button" [disabled]="form.saving" (click)="resetPriceForm()">Cancel</button>
+                            </td>
+                          </ng-container>
+                          <ng-template #viewRow>
+                            <ng-container *ngIf="isCoverC">
+                              <td class="text-end" *ngFor="let c of [p.Cmc1, p.Cmc2, p.Cmc3, p.Cmc4, p.Cmc5]">{{ c ?? 0 }}</td>
+                              <td class="text-center">{{ p.FilePathReagent ? 'Uploaded' : 'Not Uploaded' }}</td>
+                              <td class="text-center">{{ p.FilePathAccessories ? 'Uploaded' : 'Not Uploaded' }}</td>
+                            </ng-container>
+                            <td class="text-center action-cell">
+                              <ng-container *ngIf="!p.IsAccept">
+                                <button type="button" *ngIf="isCoverC" [disabled]="form.saving" (click)="editPrice(p)">Edit</button>
+                                <button type="button" (click)="Acepted(element)">Accept</button>
+                              </ng-container>
+                              <span *ngIf="p.IsAccept" [ngClass]="p.IsAccept === 'N' ? 'rc-invalid' : 'rc-valid'">{{ p.IsAccept === 'N' ? 'Rejected' : 'Accepted' }}</span>
+                            </td>
+                          </ng-template>
+                        </tr>
+                        <!-- Legacy add row -->
+                        <!-- ngFor over the form object: a new form rebuilds the row, which also clears the chosen files -->
+                        <tr class="add-row" *ngFor="let f of form.TPriceId || element.RejectDate ? [] : [form]">
+                          <td class="text-center">+</td>
+                          <td class="text-start supplier-cell">
+                            <ng-select
+                              appendTo="body"
+                              [items]="availableSuppliers"
+                              bindLabel="SupplierName"
+                              bindValue="SupplierId"
+                              placeholder="Select Supplier"
+                              notFoundText="No eligible supplier left"
+                              [(ngModel)]="form.SupplierId"
+                              name="priceSupplier"
+                                [disabled]="form.saving">
+                            </ng-select>
+                          </td>
+                          <td class="text-end">
+                            <input type="number" min="0" class="cell-input" aria-label="Basic Rate" [(ngModel)]="form.BasicRate" name="basicRate" [disabled]="form.saving">
+                          </td>
                           <td class="text-center">
-                            <button type="button" (click)="Acepted(element)">Accept</button>
+                            <select class="cell-input sm" aria-label="GST %" [(ngModel)]="form.Gst" name="gst" [disabled]="form.saving">
+                              <option [ngValue]="null">--</option>
+                              <option *ngFor="let g of gstOptions" [ngValue]="g">{{ g }}</option>
+                            </select>
+                          </td>
+                          <ng-container *ngIf="isCoverC">
+                            <td class="text-end" *ngFor="let y of cmcYears; let k = index">
+                              <input type="number" min="0" placeholder="0" class="cell-input sm" [attr.aria-label]="'CMC ' + y + ' year'" [(ngModel)]="form.cmc[k]" [name]="'cmc' + k" [disabled]="form.saving">
+                            </td>
+                            <td class="text-center">
+                              <input type="file" accept=".pdf" class="file-input" [disabled]="form.saving" aria-label="Reagent PDF" (change)="onPriceFile('reagentFile', $event)">
+                            </td>
+                            <td class="text-center">
+                              <input type="file" accept=".pdf" class="file-input" [disabled]="form.saving" aria-label="Accessories PDF" (change)="onPriceFile('accFile', $event)">
+                            </td>
+                          </ng-container>
+                          <td class="text-center action-cell">
+                            <app-paper-save-button #addBtn label="Add" (pressed)="savePrice(element, addBtn)" />
                           </td>
                         </tr>
-                        <tr *ngIf="liveTenderPrices.length === 0">
-                          <td colspan="5" class="empty-row">No price entries found for this item.</td>
+                        <tr *ngIf="!liveTenderPrices.length && element.RejectDate">
+                          <td [attr.colspan]="isCoverC ? 12 : 5" class="empty-row">Item rejected; no price entered.</td>
                         </tr>
                       </tbody>
                     </table>

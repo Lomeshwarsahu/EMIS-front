@@ -81,16 +81,7 @@
         </div>
       </div>
 <div class="col-12 col-md-4 px-3 py-2 d-flex align-items-center justify-content-md-end justify-content-center">
-  <button
-    type="button"
-    class="btn fw-semibold border px-3 py-2"
-    [style.background-color]="'rgba(235, 217, 132, 0.45)'"
-    [style.border-color]="'#0284c7'"
-    [style.color]="'#0f172a'"
-    (click)="freezeAndSendToCGMSC()"
-  >
-    Freez Indent &amp; Send to CGMSC
-  </button>
+  <app-freeze-button label="Freez Indent &amp; Send to CGMSC" [locked]="frozen" (pressed)="freezeAndSendToCGMSC()" />
 </div>
       <!-- <div class="col-12 col-md-4 px-3 py-2 d-flex align-items-center justify-content-md-end justify-content-center">
         <button

@@ -20,16 +20,17 @@ interface TenderStatusRow {
   sno: number;
   tender_no: string;
   tender_date: string;
-  no_of_items: number;
+  total_items: number;
   cover_a_entry: string;
   cover_b_entry: string;
   cover_demo: string;
   cover_c: string;
-  tender_status: string;
+  finalstatus: string;
   price_not_found: number;
   price_found: number;
-  price_entry: string;
-  accept_reject: string;
+  price_entry: number;
+  accept: number;
+  reject: number;
   tender_description: string;
 }
 
@@ -79,9 +80,9 @@ export class TenderStatusComponent {
   @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
-    'sno', 'tender_no', 'tender_date', 'total_items', 'cover_a_entry',
-    'cover_b_entry', 'cover_demo', 'cover_c', 'finalstatus',
-    'price_not_found', 'price_found', 'price_entry', 'accept_reject', 'tender_description',
+    'sno', 'tender_no', 'tender_description', 'tender_date', 'finalstatus', 'total_items',
+    'cover_a_entry', 'cover_b_entry', 'cover_demo', 'cover_c',
+    'price_found', 'price_not_found', 'price_entry', 'accept_reject',
   ];
 
   statusOptions = [
@@ -132,6 +133,7 @@ export class TenderStatusComponent {
           (item: TenderStatusRow, index: number) => ({
             ...item,
             sno: index + 1,
+            accept_reject: item.accept, // sort key of the Accept / Reject column
           }),
         );
         this.dataSource.data = this.tenderData;
@@ -161,7 +163,7 @@ export class TenderStatusComponent {
 
   getStatusClass(status: string): string {
     if (!status) return '';
-    const s = status.toLowerCase();
+    const s = status.toLowerCase().replace(/\s+/g, '-');
     if (s.includes('live')) return 'status-live';
     if (s.includes('cover-a')) return 'status-cover-a';
     if (s.includes('cover-b')) return 'status-cover-b';

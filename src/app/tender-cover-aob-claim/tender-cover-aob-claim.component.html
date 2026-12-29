@@ -69,16 +69,16 @@
                 </td>
                 <td class="text-start wrap-cell">{{ b.Remark }}</td>
                 <td class="text-center">
-                  <select class="cell-input wide" [attr.aria-label]="'Eligibility ' + b.SupplierName" [(ngModel)]="b.editEligibility" [name]="'eli' + i">
+                  <select class="cell-input wide" [attr.aria-label]="'Eligibility ' + b.SupplierName" [(ngModel)]="b.editEligibility" [name]="'eli' + i" [disabled]="b.saving">
                     <option value="0">Select</option>
                     <option *ngFor="let e of eligibilityList" [value]="e.id">{{ e.Eligiblity }}</option>
                   </select>
                 </td>
                 <td class="text-start">
-                  <textarea rows="2" class="cell-input wide" [attr.aria-label]="'Remarks ' + b.SupplierName" [(ngModel)]="b.editRemarks" [name]="'rem' + i"></textarea>
+                  <textarea rows="2" class="cell-input wide" [attr.aria-label]="'Remarks ' + b.SupplierName" [(ngModel)]="b.editRemarks" [name]="'rem' + i" [disabled]="b.saving"></textarea>
                 </td>
                 <td class="text-center">
-                  <button type="button" class="show-btn small" *ngIf="b.PItems > 0" (click)="saveRow(b)">Action</button>
+                  <app-paper-save-button #saveBtn *ngIf="b.PItems > 0" [label]="b.ObjEligibility ? 'Update' : 'Save'" (pressed)="saveRow(b, saveBtn)" />
                 </td>
               </tr>
               <tr *ngIf="!bidders.length">
@@ -91,7 +91,7 @@
 
       <!-- Legacy tblFeezObjClaim -->
       <div class="pending-banner section-gap" *ngIf="pendingSuppliers > 0">
-        Claim Objection not completed for {{ pendingSuppliers }} supplier(s). Save Action for every supplier before freezing.
+        Claim Objection not completed for {{ pendingSuppliers }} supplier(s). Save every supplier before freezing.
       </div>
       <div class="detail-form-card section-gap" *ngIf="bidders.length">
         <h3 class="section-title">Freeze for Object Claim Upload</h3>
@@ -111,7 +111,7 @@
             </tr>
             <tr class="form-actions-row">
               <td colspan="4">
-                <button type="button" class="show-btn" [disabled]="pendingSuppliers > 0" (click)="freeze()">Freeze for Object Claim Upload</button>
+                <app-freeze-button label="Freeze for Object Claim Upload" [disabled]="pendingSuppliers > 0" [locked]="frozen" (pressed)="freeze()" />
               </td>
             </tr>
           </tbody>

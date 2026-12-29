@@ -1,0 +1,167 @@
+:host {
+  display: inline-block;
+  position: relative;
+  isolation: isolate; /* the dots start behind the button, not behind the page */
+}
+
+/* Green in both themes; dark green spreads from the lock once frozen */
+.freeze-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #15803d !important;
+  color: #fff !important;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.28);
+}
+
+.freeze-btn:hover:enabled {
+  filter: brightness(1.08);
+}
+
+.freeze-btn:focus-visible {
+  outline: 3px solid #86efac;
+  outline-offset: 2px;
+}
+
+.freeze-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.freeze-btn.locked:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.lock {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  overflow: visible; /* the wave fills the button, which clips it */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wave {
+  fill: #14532d;
+  stroke: none;
+  transform-origin: 12px 14px;
+  transform: scale(0);
+}
+
+.padlock {
+  transform-origin: 12px 16px;
+}
+
+.hole {
+  fill: currentColor;
+}
+
+/* Open: swung up on its right leg, the left end cut short */
+.shackle {
+  transform-origin: 16.5px 10px;
+  transform: rotate(12deg);
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: -24;
+}
+
+.locked .wave {
+  transform: scale(22);
+  animation: lock-wave 0.9s linear;
+}
+
+.locked .shackle {
+  transform: none;
+  stroke-dashoffset: 0;
+  animation: shackle-close 0.9s linear;
+}
+
+.locked .padlock {
+  animation: lock-rock 0.9s linear;
+}
+
+/* tilt right, wait, swing back and shut, settle */
+@keyframes lock-rock {
+  0% { transform: none; animation-timing-function: ease-out; }
+  28% { transform: translateY(-1px) rotate(7deg); }
+  45% { transform: translateY(-1px) rotate(7deg); animation-timing-function: ease-in; }
+  60% { transform: translateY(1px) rotate(-6deg); animation-timing-function: ease-out; }
+  85%, 100% { transform: none; }
+}
+
+@keyframes shackle-close {
+  0%, 45% { transform: rotate(12deg); stroke-dashoffset: -24; animation-timing-function: ease-in; }
+  60%, 100% { transform: none; stroke-dashoffset: 0; }
+}
+
+@keyframes lock-wave {
+  0%, 58% { transform: scale(0); animation-timing-function: ease-in; }
+  88%, 100% { transform: scale(22); }
+}
+
+/* The moment the lock shuts (0.54s): a short shake and a burst of dots */
+.freeze-btn.locked {
+  animation: lock-shake 0.36s 0.54s linear;
+}
+
+.dot {
+  position: absolute;
+  z-index: -1;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: #16a34a;
+  opacity: 0;
+  pointer-events: none;
+  animation: lock-dot 0.65s 0.54s cubic-bezier(0.15, 0.7, 0.3, 1);
+}
+
+.dot:nth-of-type(3n) {
+  background: #86efac;
+}
+
+@keyframes lock-shake {
+  0%, 100% { transform: none; }
+  15% { transform: translateX(-3px); }
+  35% { transform: translateX(3px); }
+  55% { transform: translateX(-2px); }
+  75% { transform: translateX(1.5px); }
+}
+
+@keyframes lock-dot {
+  0% { opacity: 1; transform: none; }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .freeze-btn.locked,
+  .dot,
+  .locked .wave,
+  .locked .shackle,
+  .locked .padlock {
+    animation: none;
+  }
+}
+
+/* Already locked when the page opened */
+.freeze-btn.still,
+.still .wave,
+.still .shackle,
+.still .padlock {
+  animation: none;
+}

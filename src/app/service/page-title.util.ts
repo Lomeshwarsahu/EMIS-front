@@ -27,6 +27,7 @@ const EXTRA_ROUTE_TITLES: Record<string, string> = {
   '/TenderDetailsPriceEntry': 'Price Bid Entry',
   '/IndentRCPOTenderStatus': 'Indent/RC/PO Tender Status',
   '/TenderItemsPriceAR': 'Price Accept / Reject',
+  '/reports/tender-status': 'Tender wise Status Report',
 
   // DME / Orders
   '/orders/po-supply': 'Purchase Orders Desk',

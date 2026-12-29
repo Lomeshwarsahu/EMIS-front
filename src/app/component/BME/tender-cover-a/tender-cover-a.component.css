@@ -55,13 +55,39 @@
   }
 }
 
-.popup-actions .show-btn.freeze-btn {
-  background: #15803d !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.28) !important;
+/* Freeze card under the grid: what is left to do on the left, the button on the right */
+.freeze-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 18px;
 }
 
-.freeze-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.freeze-card .section-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.freeze-status {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.freeze-status.pending {
+  color: #b45309;
+}
+
+:host-context(html[data-theme='dark']) .freeze-status {
+  color: #4ade80;
+}
+
+:host-context(html[data-theme='dark']) .freeze-status.pending {
+  color: #fbbf24;
 }

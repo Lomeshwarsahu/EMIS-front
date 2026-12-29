@@ -7,13 +7,15 @@ import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from 'src/app/service/api.service';
 import { DateInputDirective } from '../directives/date-input.directive';
+import { FreezeButtonComponent, lockShown } from '../component/freeze-button/freeze-button.component';
+import { PaperSaveButtonComponent } from '../component/paper-save-button/paper-save-button.component';
 
 // Legacy: EMSRole/Tender/TenderCoverAObClaim.aspx ("Equipment Cell: Claim Object Prepartion",
 // sidebar: Tender -> Claim-Object Preparation)
 @Component({
   selector: 'app-tender-cover-aob-claim',
   standalone: true,
-  imports: [DateInputDirective, CommonModule, FormsModule, NgSelectModule],
+  imports: [FreezeButtonComponent, PaperSaveButtonComponent, DateInputDirective, CommonModule, FormsModule, NgSelectModule],
   templateUrl: './tender-cover-aob-claim.component.html',
   styleUrls: ['../component/Suppliers/supplier-po-pages.shared.css', '../component/BME/tender-subpage.shared.css'],
 })
@@ -21,6 +23,7 @@ export class TenderCoverAObClaimComponent implements OnInit {
   tenderList: any[] = [];
   tenderId: number | null = null;
   shown = false;
+  frozen = false; // this tender was frozen just now: the button shows the closed lock
   header: any = null;
   bidders: any[] = [];
   pendingSuppliers = 0;
@@ -54,6 +57,7 @@ export class TenderCoverAObClaimComponent implements OnInit {
   // Picking a tender loads it at once (no Show Data button); clearing hides the data
   onTenderChange(id: any) {
     this.tenderId = id;
+    this.frozen = false;
     if (!id) {
       this.shown = false;
       this.header = null;
@@ -93,33 +97,46 @@ export class TenderCoverAObClaimComponent implements OnInit {
     });
   }
 
+  // After a row save: new saved values and pending count, without touching what is typed in the other rows
+  private refreshSaved(tenderId: number) {
+    this.api.get(`Tendercell/GetObjClaimPrep/${tenderId}`).subscribe({
+      next: (res: any) => {
+        if (this.tenderId !== tenderId) return; // another tender was picked meanwhile
+        this.pendingSuppliers = res?.PendingSuppliers || 0;
+        for (const saved of res?.Bidders || []) {
+          const row = this.bidders.find((b) => b.SchStatusDid === saved.SchStatusDid);
+          if (row) Object.assign(row, saved);
+        }
+      },
+      error: (err: any) => this.toastr.error(err?.error?.message || 'Saved, but the list could not be refreshed'),
+    });
+  }
+
   // Legacy btnaccepted_Click ("Action"), shown only when the bidder has participated items
-  saveRow(b: any) {
+  saveRow(b: any, btn: PaperSaveButtonComponent) {
     const eli = b.editEligibility;
     const remarks = (b.editRemarks || '').trim();
     if (!eli || eli === '0') return void this.toastr.warning('Please select Eligibility');
     if (eli === 'N' && !remarks) return void this.toastr.warning('Please Enter Rejection Remark for Not Eligible');
     if (eli === 'C' && !remarks) return void this.toastr.warning('Please Enter Clarification Remarks');
 
-    this.spinner.show();
-    this.api
-      .post1('Tendercell/UpdateObjClaimPrep', {
-        TenderId: b.TenderId,
-        SchStatusDid: b.SchStatusDid,
-        Eligibility: eli,
-        Remarks: remarks,
-      })
-      .subscribe({
-        next: (res: any) => {
-          this.spinner.hide();
-          this.toastr.success(res?.message || 'Object Claim Updated Successfully');
-          this.load();
-        },
-        error: (err: any) => {
-          this.spinner.hide();
-          this.toastr.error(err?.error?.message || 'Update failed');
-        },
-      });
+    // The button itself shows "Saved" (paper plane) once the API has confirmed; the row is locked meanwhile
+    const tenderId = this.tenderId!;
+    b.saving = true;
+    btn
+      .run(
+        this.api.post1('Tendercell/UpdateObjClaimPrep', {
+          TenderId: b.TenderId,
+          SchStatusDid: b.SchStatusDid,
+          Eligibility: eli,
+          Remarks: remarks,
+        }),
+      )
+      .then(
+        () => this.refreshSaved(tenderId),
+        (err: any) => this.toastr.error(err?.error?.message || 'Update failed'),
+      )
+      .finally(() => (b.saving = false));
   }
 
   // Legacy "Participated Items" -> CoverAitemsReports.aspx
@@ -134,6 +151,7 @@ export class TenderCoverAObClaimComponent implements OnInit {
     if (!this.objStartDate) return void this.toastr.warning('Enter Objection Claim Start Date');
     if (!this.objEndDate) return void this.toastr.warning('Enter Objection Claim End Date');
 
+    const tenderId = this.tenderId;
     this.spinner.show();
     this.api
       .post1('Tendercell/FreezeObjClaim', {
@@ -142,15 +160,18 @@ export class TenderCoverAObClaimComponent implements OnInit {
         EndDate: this.objEndDate,
       })
       .subscribe({
-        next: (res: any) => {
+        next: async (res: any) => {
           this.spinner.hide();
           this.toastr.success(res?.message || 'Object Claim Uploaded Successfully');
+          this.frozen = true;
+          await lockShown();
           // The tender moves to status 7 and leaves this list (legacy re-binds the dropdown on next load)
+          this.ngOnInit();
+          if (this.tenderId !== tenderId) return; // another tender was picked meanwhile
           this.shown = false;
           this.tenderId = null;
           this.objStartDate = '';
           this.objEndDate = '';
-          this.ngOnInit();
         },
         error: (err: any) => {
           this.spinner.hide();

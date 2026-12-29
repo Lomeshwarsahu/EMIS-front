@@ -21,3 +21,24 @@ textarea.cell-input {
   min-width: 160px;
   resize: vertical;
 }
+
+/* Item Action popup: the list scrolls, the title and the buttons stay in view */
+.items-modal {
+  width: min(1200px, calc(100vw - 32px));
+}
+
+.items-modal .emis-modal-body {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+}
+
+.items-modal .datagrid {
+  width: 100% !important;
+}
+
+.items-modal .popup-actions {
+  flex: none;
+  flex-wrap: wrap;
+  padding: 10px 18px 14px;
+}

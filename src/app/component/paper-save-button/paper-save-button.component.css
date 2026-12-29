@@ -1,0 +1,139 @@
+:host {
+  --u: 28px; /* height; the width follows the paper's 334 x 134 */
+  --w: calc(var(--u) / 0.4012);
+  --paper-lit: #1f9d50;
+  --paper: #15803d;
+  --paper-dim: #14532d;
+  --done: #15803d;
+  position: relative;
+  display: inline-block;
+  width: var(--w);
+  height: var(--u);
+  vertical-align: middle;
+}
+
+:host-context(html[data-theme='dark']) {
+  --done: #4ade80;
+}
+
+.paper-btn {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.paper-btn:hover:not(:disabled) {
+  background: #166534;
+  box-shadow: 0 4px 10px -2px rgba(21, 128, 61, 0.55);
+}
+
+.paper-btn:focus-visible {
+  outline: 2px solid var(--done);
+  outline-offset: 2px;
+}
+
+.paper-btn:disabled {
+  cursor: default;
+}
+
+:host([data-state='busy']) .paper-btn {
+  opacity: 0.65;
+}
+
+:host([data-state='folding']) .paper-btn,
+:host([data-state='done']) .paper-btn {
+  opacity: 0;
+}
+
+.air {
+  display: none;
+  position: fixed;
+  z-index: 1100;
+  left: calc(var(--x) - 1.5 * var(--w));
+  top: calc(var(--y) - 1.9 * var(--w));
+  width: calc(4.2 * var(--w));
+  height: calc(2.9 * var(--w));
+  overflow: visible;
+  pointer-events: none;
+}
+
+:host([data-state='folding']) .air {
+  display: block;
+  opacity: var(--air, 1);
+}
+
+.facet {
+  --tone: color-mix(in oklab, var(--paper-lit) calc(var(--l, 0.7) * 100%), var(--paper-dim));
+  fill: var(--tone);
+  stroke: var(--tone);
+  stroke-linejoin: round;
+}
+
+.wake {
+  fill: none;
+  stroke: var(--done);
+  stroke-width: 0.023;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.done {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--done);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+:host([data-state='done']) .done {
+  visibility: visible;
+}
+
+.tick {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  overflow: visible;
+}
+
+.tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--tick, 0) * 100);
+  opacity: calc(var(--tick, 0) * 6);
+}
+
+.word {
+  opacity: var(--word, 0);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -86,7 +86,10 @@
                   <td class="text-start">{{ it.ItemCode }}</td>
                   <td class="text-start wrap-cell">{{ it.ItemName }}</td>
                   <td class="text-center">
-                    <input type="checkbox" [attr.aria-label]="'Eligible ' + it.ItemCode" [(ngModel)]="it.Eligible" [name]="'eli' + i">
+                    <label class="eli-check" [class.no]="!it.Eligible">
+                      <input type="checkbox" [attr.aria-label]="'Eligible ' + it.ItemCode" [(ngModel)]="it.Eligible" [name]="'eli' + i">
+                      {{ it.Eligible ? 'Eligible' : 'Not Eligible' }}
+                    </label>
                   </td>
                   <td class="text-start">
                     <select class="cell-input wide" [attr.aria-label]="'Remarks ' + it.ItemCode" [(ngModel)]="it.DemoRemarksId" [name]="'rem' + i" [disabled]="it.Eligible">
@@ -120,12 +123,12 @@
               <td class="label-col">Demo for Bulk <span class="req">*</span></td>
               <td class="value-col">
                 <input #demoFileInput type="file" aria-label="Demo for Bulk" accept=".pdf" (change)="onDemoFileSelected($event)">
-                <span class="hint">.pdf only, max 1 MB</span>
+                <span class="hint">.pdf only, max 5 MB</span>
               </td>
             </tr>
             <tr class="form-actions-row">
               <td colspan="4">
-                <button type="button" class="show-btn" (click)="freeze()">Freeze Cover B Shortlisting</button>
+                <app-freeze-button label="Freeze Cover B Shortlisting" [locked]="frozen" (pressed)="freeze()" />
               </td>
             </tr>
           </tbody>

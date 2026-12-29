@@ -9,13 +9,14 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ApiService } from 'src/app/service/api.service';
 import { DateInputDirective } from '../../../directives/date-input.directive';
+import { PaperSaveButtonComponent } from '../../paper-save-button/paper-save-button.component';
 
 // Legacy: EMSRole/Tender/TenderItemsPriceAR.aspx (route data mode 'AR') and TenderItemsPriceGEM.aspx (mode 'GEM').
 // Same page in both: tender -> qualified items -> per item the supplier price rows (add / accept) and item reject.
 @Component({
   selector: 'app-tender-items-price-gem',
   standalone: true,
-  imports: [DateInputDirective, CommonModule, FormsModule, NgSelectModule],
+  imports: [PaperSaveButtonComponent, DateInputDirective, CommonModule, FormsModule, NgSelectModule],
   templateUrl: './tender-items-price-gem.component.html',
   styleUrls: ['../../Suppliers/supplier-po-pages.shared.css', '../tender-subpage.shared.css', './tender-items-price-gem.component.css'],
 })
@@ -182,11 +183,9 @@ export class TenderItemsPriceGEMComponent implements OnInit {
     price.negoPrice = price.nego === 'N' ? price.BasicRate : null;
   }
 
-  // Legacy btnaccepted_Click ("Save"). CMC 0 is allowed; blank is not, so the DB never gets NULL.
-  accept(item: any, price: any) {
+  // Legacy btnaccepted_Click ("Save"). CMC is optional: a blank year is saved as 0.
+  accept(item: any, price: any, btn: PaperSaveButtonComponent) {
     const years = ['1st', '2nd', '3rd', '4th', '5th'];
-    const missing = price.cmc.findIndex((v: any) => v === null || v === undefined || v === '');
-    if (missing >= 0) return void this.toastr.warning(`CMC ${years[missing]} Year Should not be blank (enter 0 if none)`);
     const invalid = price.cmc.findIndex((v: any) => isNaN(Number(v)) || Number(v) < 0);
     if (invalid >= 0) return void this.toastr.warning(`CMC ${years[invalid]} Year cannot be negative`);
     if (price.nego !== 'Y' && price.nego !== 'N') return void this.toastr.warning('Select Negotiation Yes or No');
@@ -203,18 +202,15 @@ export class TenderItemsPriceGEMComponent implements OnInit {
     if (price.reagentFile) fd.append('FileUploadReagent', price.reagentFile);
     if (price.accFile) fd.append('FileUploadAccessories', price.accFile);
 
-    this.spinner.show();
-    this.api.post1('BME/AcceptTenderPrice', fd).subscribe({
-      next: () => {
-        this.spinner.hide();
-        this.toastr.success('Saved Successfully');
-        this.reloadPrices(item);
-      },
-      error: (err: any) => {
-        this.spinner.hide();
+    // The button itself shows "Saved" (paper plane) once the API has confirmed; the row is locked meanwhile
+    price.saving = true;
+    btn.run(this.api.post1('BME/AcceptTenderPrice', fd)).then(
+      () => this.reloadPrices(item),
+      (err: any) => {
+        price.saving = false;
         this.toastr.error(err?.error?.message || 'Failed to accept');
       },
-    });
+    );
   }
 
   // Legacy btnreject_Click

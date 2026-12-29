@@ -172,6 +172,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  /* styles.css paints the orange on the row, which does not stick: rows showed through the header */
+  background-color: #f97316 !important;
 }
 
 /* Cover B shortlisting rows (legacy LightGreen / LightPink) */
@@ -188,6 +190,30 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 10px 16px 6px;
+}
+
+/* Item popups: checkbox with its meaning written beside it */
+.eli-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 112px; /* same width for both texts: the column does not move */
+  font-weight: 600;
+  white-space: nowrap;
+  color: #15803d;
+  cursor: pointer;
+}
+
+.eli-check.no {
+  color: #b91c1c;
+}
+
+:host-context(html[data-theme='dark']) .eli-check {
+  color: #4ade80;
+}
+
+:host-context(html[data-theme='dark']) .eli-check.no {
+  color: #f87171;
 }
 
 /* Compact grids: short columns (numbers, dates, buttons) take only their content width; text columns
@@ -314,4 +340,49 @@
 
 :host-context(html[data-theme='dark']) ::ng-deep .detail-form-table .ng-select .ng-placeholder {
   color: #64748b;
+}
+
+/* Large screens: the shared .detail-section.wide stops at 1120px; tender pages use the full content width */
+.supplier-po-page > .detail-section {
+  max-width: none;
+}
+
+/* Grids line up with the cards above them (styles.css shrinks a table wrapper to its content) */
+.supplier-po-page > .detail-section .datagrid {
+  width: 100% !important;
+}
+
+@media (min-width: 1600px) {
+  /* Forms: a fixed label column, so the fields do not drift away from their labels */
+  .detail-section .detail-form-table:not(.cols-4) .label-col {
+    width: 280px;
+  }
+
+  .detail-section .detail-form-table:not(.cols-4) .value-col {
+    width: auto;
+  }
+
+  .item-select {
+    max-width: 760px;
+  }
+
+  /* Grids: readable text and roomier inputs in place of empty space */
+  .detail-section .po-grid th {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  .detail-section .po-grid td {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  .detail-section .po-grid textarea.cell-input.wide {
+    width: 100%;
+    min-width: 210px;
+  }
+
+  .detail-section .table-wrap {
+    max-height: max(60vh, calc(100vh - 460px));
+  }
 }

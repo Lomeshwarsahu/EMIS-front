@@ -3,14 +3,14 @@
   max-width: none;
 }
 
-/* Outer grid: Sl No / Item Code / Reject / Action fit their content, Item Name wraps in a fixed band,
-   the nested price table takes all remaining width (no empty gaps between columns). */
+/* Item row (name, code, reject), then its price table over the full width */
 .item-grid td.item-name {
-  width: 1%;
-  min-width: 160px;
-  max-width: 240px;
-  white-space: normal;
-  word-break: break-word;
+  width: 60%;
+  font-weight: 600;
+}
+
+.item-grid tr.item-row > td {
+  border-bottom: none;
 }
 
 .item-grid td.nested-cell {
@@ -25,7 +25,7 @@
   border-radius: 6px;
 }
 
-.price-grid th {
+.detail-section .po-grid .price-grid thead th {
   background: #f1f5f9 !important;
   color: #334155 !important;
   font-size: 11px;
@@ -39,12 +39,12 @@
 /* Inside the price table only Supplier stretches; every other column is content width */
 .price-grid td.supplier-cell {
   width: auto;
-  min-width: 180px;
+  min-width: 150px;
   white-space: normal;
 }
 
 .cell-input.sm {
-  width: 70px;
+  width: 62px;
 }
 
 .cell-input.date {
@@ -53,7 +53,7 @@
 }
 
 .file-input {
-  max-width: 170px;
+  max-width: 120px;
   font-size: 11px;
 }
 
@@ -65,7 +65,7 @@
 }
 
 .supplier-select {
-  min-width: 180px;
+  min-width: 150px;
   width: 100%;
 }
 
@@ -115,11 +115,18 @@
   border-color: #262b36;
 }
 
-:host-context(html[data-theme='dark']) .price-grid th {
+:host-context(html[data-theme='dark']) .detail-section .po-grid .price-grid thead th {
   background: #1a2030 !important;
   color: #e2e8f0 !important;
 }
 
 :host-context(html[data-theme='dark']) .add-row td {
   background: #10141b;
+}
+
+/* 15 columns: tight cells so the whole row, Save included, fits a 1920px screen */
+.detail-section .price-grid th,
+.detail-section .price-grid td {
+  padding: 6px;
+  font-size: 12px;
 }

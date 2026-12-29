@@ -6,11 +6,13 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from 'src/app/service/api.service';
+import { FreezeButtonComponent, lockShown } from '../../freeze-button/freeze-button.component';
+import { PaperSaveButtonComponent } from '../../paper-save-button/paper-save-button.component';
 
 @Component({
   selector: 'app-tender-cover-a',
    standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgSelectModule, PaperSaveButtonComponent, FreezeButtonComponent],
   templateUrl: './tender-cover-a.component.html',
   styleUrls: ['../../Suppliers/supplier-po-pages.shared.css', '../tender-subpage.shared.css', './tender-cover-a.component.css'],
 })
@@ -21,6 +23,7 @@ export class TenderCoverAComponent implements OnInit {
   selectedTenderId: any = null;
   show = false;
   freezing = false;
+  frozen = false; // this tender was frozen just now: the button shows the closed lock
   TenderDetails: any = {};
   dispatchData: any[] = [];
 
@@ -39,7 +42,8 @@ export class TenderCoverAComponent implements OnInit {
 
   GetTenderList1() {
     this.spinner.show();
-    this.api.get('BME/GetTenderList1/1').subscribe({
+    // Tenders this role has already frozen are left out: freeze is once only
+    this.api.get(`BME/GetTenderList1/1?roleId=${this.currentUser().roleId}`).subscribe({
       next: (res: any) => {
         this.TenderList = res || [];
         this.spinner.hide();
@@ -63,6 +67,7 @@ export class TenderCoverAComponent implements OnInit {
   // Picking a tender loads it at once (no Show button); clearing hides the grid
   onTenderChange(id: any) {
     this.selectedTenderId = id;
+    this.frozen = false;
     if (!id) {
       this.show = false;
       return;
@@ -90,6 +95,7 @@ export class TenderCoverAComponent implements OnInit {
         const tech = this.isTechRole();
         this.dispatchData = rows.map((item: any) => ({
           ...item,
+          _saved: !!(tech ? item.IsCovTechEli : item.IsCOVFinEli),
           _elig: (tech ? item.IsCovTechEli : item.IsCOVFinEli) || '0',
           _remarks: (tech ? item.CovATechRemarksBefore_OBClM : item.CovAFINRemarksBefore_OBClM) || '',
         }));
@@ -135,8 +141,13 @@ export class TenderCoverAComponent implements OnInit {
     return Number(element.Csid ?? element.csid) === 2;
   }
 
+  // Same rule as the API's freeze check: Cover A suppliers without a saved value from this role
+  get pendingCount() {
+    return this.dispatchData.filter((r) => this.isCoverA(r) && !r._saved).length;
+  }
+
   // Legacy btnaccepted_Click ("Action"): saves this row's eligibility and remarks; the grid is not reloaded
-  updateRowStatus(element: any) {
+  updateRowStatus(element: any, btn: PaperSaveButtonComponent) {
     const eligibility = element._elig;
     const remarks = element._remarks || '';
     if (!eligibility || eligibility === '0') {
@@ -144,44 +155,43 @@ export class TenderCoverAComponent implements OnInit {
       return;
     }
     if (eligibility === 'N' && !remarks.trim()) {
-      alert('Please Enter Rejection Remark for Not Eligible');
+      this.toastr.warning('Please Enter Rejection Remark for Not Eligible');
       return;
     }
     if (eligibility === 'C' && !remarks.trim()) {
-      alert('Please Enter Clarification Remarks');
+      this.toastr.warning('Please Enter Clarification Remarks');
       return;
     }
 
+    // The button itself shows "Saved" (paper plane) once the API has confirmed; the row is locked meanwhile
     const { roleId, userId } = this.currentUser();
-    this.spinner.show();
-    this.api
-      .post1('BME/UpdateEligibility', {
-        SchStatusDid: element.SchStatusDid,
-        SchemeId: element.TenderId,
-        Eligibility: eligibility,
-        Remarks: remarks,
-        RoleId: roleId,
-        UserId: Number(userId) || 0,
-      })
-      .subscribe({
-        next: () => {
-          this.spinner.hide();
-          alert('Updated Successfully');
-        },
-        error: (err) => {
-          this.spinner.hide();
-          alert(err.error?.message || 'Error updating status');
-        },
-      });
+    element.saving = true;
+    btn
+      .run(
+        this.api.post1('BME/UpdateEligibility', {
+          SchStatusDid: element.SchStatusDid,
+          SchemeId: element.TenderId,
+          Eligibility: eligibility,
+          Remarks: remarks,
+          RoleId: roleId,
+          UserId: Number(userId) || 0,
+        }),
+      )
+      .then(
+        () => (element._saved = true),
+        (err: any) => this.toastr.error(err?.error?.message || 'Error updating status'),
+      )
+      .finally(() => (element.saving = false));
   }
 
   // Legacy btnFreezCovA_Click: the API refuses while any Cover A supplier has no value from this role
   freezeCoverA() {
     if (!this.selectedTenderId) {
-      alert('Select Tender No first');
+      this.toastr.warning('Select Tender No first');
       return;
     }
     const { roleId, userId } = this.currentUser();
+    const tenderId = this.selectedTenderId;
     this.freezing = true;
     this.api
       .post1('BME/FreezeCoverAEvaluation', {
@@ -190,13 +200,19 @@ export class TenderCoverAComponent implements OnInit {
         UserId: Number(userId) || 0,
       })
       .subscribe({
-        next: (res: any) => {
+        next: async (res: any) => {
           this.freezing = false;
-          alert(res?.message || 'Completed Evaluation,Please Go to upload Object Claim Summary');
+          this.toastr.success(res?.message || 'Completed Evaluation, Please Go to upload Object Claim Summary');
+          this.frozen = tenderId === this.selectedTenderId;
+          await lockShown();
+          // Freeze is once only: the tender leaves the list
+          this.TenderList = this.TenderList.filter((t) => t.Tenderid !== tenderId);
+          if (tenderId !== this.selectedTenderId) return; // another tender was picked meanwhile
+          this.onTenderChange(null);
         },
         error: (err) => {
           this.freezing = false;
-          alert(err.error?.message || 'Freeze failed');
+          this.toastr.error(err?.error?.message || 'Freeze failed');
         },
       });
   }

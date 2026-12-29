@@ -31,7 +31,7 @@
       </div>
     </div>
 
-    <!-- Legacy gv0: one row per item, its price grid (gvBatches) nested inside -->
+    <!-- Legacy gv0: one row per item; its price grid (gvBatches) sits in a full-width row below so Save stays in view -->
     <div class="datagrid section-gap" *ngIf="tenderId">
       <div class="table-wrap">
         <table class="po-grid item-grid">
@@ -40,17 +40,27 @@
               <th class="text-center">Sl. No.</th>
               <th class="text-start">Item Name</th>
               <th class="text-start">Item Code</th>
-              <th class="text-start">Price details</th>
               <th class="text-center">Reject Date</th>
               <th class="text-center">Action</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let item of items; let i = index" [class.row-rejected]="item.RejectDate">
+            <ng-container *ngFor="let item of items; let i = index">
+            <tr class="item-row" [class.row-rejected]="item.RejectDate">
               <td class="text-center">{{ i + 1 }}</td>
               <td class="text-start item-name">{{ item.ItemName }}</td>
               <td class="text-start">{{ item.ItemCode }}</td>
-              <td class="text-start nested-cell">
+              <td class="text-center">
+                <span *ngIf="item.RejectDate" class="rc-invalid">{{ item.RejectDate }}</span>
+                <input *ngIf="!item.RejectDate" type="date" class="cell-input date" aria-label="Reject Date" [(ngModel)]="item.rejectDate" [name]="'rj' + i">
+              </td>
+              <td class="text-center">
+                <button type="button" class="show-btn small reject-btn" *ngIf="!item.RejectDate" (click)="reject(item)">Reject</button>
+                <span *ngIf="item.RejectDate" class="rc-invalid">Rejected</span>
+              </td>
+            </tr>
+            <tr [class.row-rejected]="item.RejectDate">
+              <td colspan="5" class="text-start nested-cell">
                 <table class="po-grid price-grid">
                   <thead>
                     <tr>
@@ -79,31 +89,31 @@
                       <td class="text-center">{{ p.Gst }}</td>
                       <td class="text-center nego-cell">
                         <label class="nego-opt">
-                          <input type="radio" value="Y" [(ngModel)]="p.nego" [name]="'ng' + i + '_' + j" (ngModelChange)="onNegoChange(p)" [disabled]="p.accepted"> Yes
+                          <input type="radio" value="Y" [(ngModel)]="p.nego" [name]="'ng' + i + '_' + j" (ngModelChange)="onNegoChange(p)" [disabled]="p.accepted || p.saving"> Yes
                         </label>
                         <label class="nego-opt">
-                          <input type="radio" value="N" [(ngModel)]="p.nego" [name]="'ng' + i + '_' + j" (ngModelChange)="onNegoChange(p)" [disabled]="p.accepted"> No
+                          <input type="radio" value="N" [(ngModel)]="p.nego" [name]="'ng' + i + '_' + j" (ngModelChange)="onNegoChange(p)" [disabled]="p.accepted || p.saving"> No
                         </label>
                       </td>
                       <td class="text-end">
-                        <input type="number" min="0" class="cell-input" aria-label="Negotiation Price" [(ngModel)]="p.negoPrice" [name]="'np' + i + '_' + j" [disabled]="p.accepted || p.nego !== 'Y'">
+                        <input type="number" min="0" class="cell-input" aria-label="Negotiation Price" [(ngModel)]="p.negoPrice" [name]="'np' + i + '_' + j" [disabled]="p.accepted || p.saving || p.nego !== 'Y'">
                       </td>
                       <td class="text-end" *ngFor="let c of p.cmc; let k = index; trackBy: trackIndex">
-                        <input type="number" min="0" class="cell-input sm" [attr.aria-label]="'CMC year ' + (k + 1)" [(ngModel)]="p.cmc[k]" [name]="'cmc' + i + '_' + j + '_' + k" [disabled]="p.accepted">
+                        <input type="number" min="0" placeholder="0" class="cell-input sm" [attr.aria-label]="'CMC year ' + (k + 1)" [(ngModel)]="p.cmc[k]" [name]="'cmc' + i + '_' + j + '_' + k" [disabled]="p.accepted || p.saving">
                       </td>
                       <td class="text-center">
                         <span *ngIf="p.accepted || p.FilePathReagent" class="file-tag">{{ p.FilePathReagent ? 'Uploaded' : '—' }}</span>
-                        <input *ngIf="!p.accepted" type="file" accept=".pdf" class="file-input" aria-label="Reagent PDF" (change)="onPriceFile(p, 'reagent', $event)">
+                        <input *ngIf="!p.accepted" [disabled]="p.saving" type="file" accept=".pdf" class="file-input" aria-label="Reagent PDF" (change)="onPriceFile(p, 'reagent', $event)">
                       </td>
                       <td class="text-center">
                         <span *ngIf="p.accepted || p.FilePathAccessories" class="file-tag">{{ p.FilePathAccessories ? 'Uploaded' : '—' }}</span>
-                        <input *ngIf="!p.accepted" type="file" accept=".pdf" class="file-input" aria-label="Accessories PDF" (change)="onPriceFile(p, 'acc', $event)">
+                        <input *ngIf="!p.accepted" [disabled]="p.saving" type="file" accept=".pdf" class="file-input" aria-label="Accessories PDF" (change)="onPriceFile(p, 'acc', $event)">
                       </td>
                       <td class="text-center">
-                        <input type="date" class="cell-input date" aria-label="Negotiation Date" [(ngModel)]="p.negoDate" [name]="'nd' + i + '_' + j" [disabled]="p.accepted">
+                        <input type="date" class="cell-input date" aria-label="Negotiation Date" [(ngModel)]="p.negoDate" [name]="'nd' + i + '_' + j" [disabled]="p.accepted || p.saving">
                       </td>
                       <td class="text-center">
-                        <button type="button" class="show-btn small accept-btn" *ngIf="!p.accepted" (click)="accept(item, p)">Save</button>
+                        <app-paper-save-button #saveBtn *ngIf="!p.accepted" (pressed)="accept(item, p, saveBtn)" />
                         <button type="button" class="show-btn small accept-btn saved-btn" *ngIf="p.accepted && p.IsAccept !== 'N'" disabled title="Saved">
                           <i class="bi bi-check-circle-fill"></i> Saved
                         </button>
@@ -145,17 +155,10 @@
                   </tbody>
                 </table>
               </td>
-              <td class="text-center">
-                <span *ngIf="item.RejectDate" class="rc-invalid">{{ item.RejectDate }}</span>
-                <input *ngIf="!item.RejectDate" type="date" class="cell-input date" aria-label="Reject Date" [(ngModel)]="item.rejectDate" [name]="'rj' + i">
-              </td>
-              <td class="text-center">
-                <button type="button" class="show-btn small reject-btn" *ngIf="!item.RejectDate" (click)="reject(item)">Reject</button>
-                <span *ngIf="item.RejectDate" class="rc-invalid">Rejected</span>
-              </td>
             </tr>
+            </ng-container>
             <tr *ngIf="!items.length">
-              <td colspan="6" class="empty-row">No items eligible for price bid in this tender.</td>
+              <td colspan="5" class="empty-row">No items eligible for price bid in this tender.</td>
             </tr>
           </tbody>
         </table>

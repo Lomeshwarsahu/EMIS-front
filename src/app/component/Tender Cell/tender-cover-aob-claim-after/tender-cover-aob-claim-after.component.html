@@ -94,47 +94,6 @@
         </div>
       </div>
 
-      <!-- Item Action popup (legacy mpe) -->
-      <div class="detail-form-card section-gap" *ngIf="popupBidder">
-        <h3 class="section-title">Quoted Items: Eligible/Not Eligible Action after Final Summary Sheet of COVER A</h3>
-        <p class="popup-sub">Tender Ref: {{ header.TenderNo }} &nbsp;|&nbsp; Bidder: {{ popupBidder.Name }}</p>
-        <div class="datagrid">
-          <div class="table-wrap">
-            <table class="po-grid">
-              <thead>
-                <tr>
-                  <th class="text-center">S.no</th>
-                  <th class="text-start">Code</th>
-                  <th class="text-start">Quoted Item Name</th>
-                  <th class="text-center">Eligible<br>(uncheck to make Not Eligible)</th>
-                  <th class="text-start">Remarks for Items</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let it of popupItems; let i = index">
-                  <td class="text-center">{{ i + 1 }}</td>
-                  <td class="text-start">{{ it.ItemCodeAsPerTender }}</td>
-                  <td class="text-start wrap-cell">{{ it.ItemName }}</td>
-                  <td class="text-center">
-                    <input type="checkbox" [attr.aria-label]="'Eligible ' + it.ItemCodeAsPerTender" [(ngModel)]="it.Eligible" [name]="'itEli' + i">
-                  </td>
-                  <td class="text-start">
-                    <textarea class="cell-input wide" rows="1" maxlength="200" [attr.aria-label]="'Remarks ' + it.ItemCodeAsPerTender" [(ngModel)]="it.RemarksA" [name]="'itRem' + i"></textarea>
-                  </td>
-                </tr>
-                <tr *ngIf="!popupItems.length">
-                  <td colspan="5" class="empty-row">No quoted items for this bidder.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div class="popup-actions">
-          <button type="button" class="show-btn" (click)="updateItems()">Update (Checked: Eligible, Not Checked: Not Eligible)</button>
-          <button type="button" class="show-btn secondary-btn" (click)="closePopup()">Close</button>
-        </div>
-      </div>
-
       <!-- Finalize (legacy tblFeezObjClaim) -->
       <div class="detail-form-card section-gap" *ngIf="bidders.length">
         <h3 class="section-title">Finalize COVER A Shortlisting</h3>
@@ -157,4 +116,56 @@
       </div>
     </ng-container>
   </div>
+
+  <!-- Item Action popup (legacy mpe) -->
+  <ng-container *ngIf="popupBidder">
+    <div class="emis-modal-backdrop" (click)="closePopup()"></div>
+    <div class="emis-modal items-modal" role="dialog" aria-modal="true" aria-labelledby="itemsTitle">
+      <div class="emis-modal-header">
+        <h5 id="itemsTitle">Quoted Items: Eligible/Not Eligible Action after Final Summary Sheet of COVER A</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="closePopup()"></button>
+      </div>
+      <div class="emis-modal-body detail-section">
+        <p class="popup-sub">Tender Ref: {{ header?.TenderNo }} &nbsp;|&nbsp; Bidder: {{ popupBidder.Name }}</p>
+    <div class="datagrid">
+      <div class="table-wrap">
+        <table class="po-grid">
+          <thead>
+            <tr>
+              <th class="text-center">S.no</th>
+              <th class="text-start">Code</th>
+              <th class="text-start">Quoted Item Name</th>
+              <th class="text-center">Eligible<br>(uncheck to make Not Eligible)</th>
+              <th class="text-start">Remarks for Items</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let it of popupItems; let i = index">
+              <td class="text-center">{{ i + 1 }}</td>
+              <td class="text-start">{{ it.ItemCodeAsPerTender }}</td>
+              <td class="text-start wrap-cell">{{ it.ItemName }}</td>
+              <td class="text-center">
+                <label class="eli-check" [class.no]="!it.Eligible">
+                  <input type="checkbox" [attr.aria-label]="'Eligible ' + it.ItemCodeAsPerTender" [(ngModel)]="it.Eligible" [name]="'itEli' + i">
+                  {{ it.Eligible ? 'Eligible' : 'Not Eligible' }}
+                </label>
+              </td>
+              <td class="text-start">
+                <textarea class="cell-input wide" rows="1" maxlength="200" [attr.aria-label]="'Remarks ' + it.ItemCodeAsPerTender" [(ngModel)]="it.RemarksA" [name]="'itRem' + i"></textarea>
+              </td>
+            </tr>
+            <tr *ngIf="!popupItems.length">
+              <td colspan="5" class="empty-row">No quoted items for this bidder.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+      </div>
+      <div class="popup-actions">
+        <button type="button" class="show-btn" (click)="updateItems()">Update (Checked: Eligible, Not Checked: Not Eligible)</button>
+        <button type="button" class="show-btn secondary-btn" (click)="closePopup()">Close</button>
+      </div>
+    </div>
+  </ng-container>
 </div>

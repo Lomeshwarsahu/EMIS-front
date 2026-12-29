@@ -85,17 +85,17 @@
                 </td>
                 <td class="text-center wrap-cell">{{ element.Remark }}</td>
                 <td class="text-center">
-                  <select class="cell-select" aria-label="Cover A Eligibility" [(ngModel)]="element._elig">
+                  <select class="cell-select" aria-label="Cover A Eligibility" [disabled]="element.saving" [(ngModel)]="element._elig">
                     <option value="0">Select</option>
                     <option *ngFor="let opt of Eligiblitylist" [value]="opt.id">{{ opt.Eligiblity }}</option>
                   </select>
                 </td>
                 <td class="text-center">
-                  <textarea class="cell-textarea" rows="2" maxlength="900" aria-label="Remarks/Clarification" [(ngModel)]="element._remarks"></textarea>
+                  <textarea class="cell-textarea" rows="2" maxlength="900" aria-label="Remarks/Clarification" [disabled]="element.saving" [(ngModel)]="element._remarks"></textarea>
                 </td>
                 <td class="text-center">
                   <!-- Legacy btnaccepted: only while the tender is at Cover A (csid 2) -->
-                  <button *ngIf="isCoverA(element)" type="button" (click)="updateRowStatus(element)">Action</button>
+                  <app-paper-save-button #saveBtn *ngIf="isCoverA(element)" [label]="element._saved ? 'Update' : 'Save'" (pressed)="updateRowStatus(element, saveBtn)" />
                 </td>
               </tr>
             </tbody>
@@ -104,10 +104,17 @@
       </div>
 
       <!-- Legacy btnFreezCovA -->
-      <div class="popup-actions">
-        <button type="button" class="show-btn freeze-btn" (click)="freezeCoverA()" [disabled]="freezing">
-          {{ freezing ? 'Freezing…' : 'Freeze Cov A-Evaluation' }}
-        </button>
+      <div class="detail-form-card section-gap freeze-card">
+        <div>
+          <h3 class="section-title">Freeze Cover A Evaluation</h3>
+          <p class="freeze-status" [class.pending]="pendingCount > 0">
+            <ng-container *ngIf="pendingCount">
+              {{ pendingCount }} of {{ dispatchData.length }} suppliers pending. Save every supplier before freezing.
+            </ng-container>
+            <ng-container *ngIf="!pendingCount">All suppliers are evaluated. Ready to freeze.</ng-container>
+          </p>
+        </div>
+        <app-freeze-button label="Freeze Cov A-Evaluation" [disabled]="freezing" [locked]="frozen" (pressed)="freezeCoverA()" />
       </div>
     </ng-container>
   </div>

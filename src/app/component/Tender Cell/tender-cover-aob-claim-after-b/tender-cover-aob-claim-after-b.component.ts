@@ -5,6 +5,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from 'src/app/service/api.service';
+import { FreezeButtonComponent, lockShown } from '../../freeze-button/freeze-button.component';
 import { DateInputDirective } from '../../../directives/date-input.directive';
 
 // Legacy: EMSRole/Tender/TenderCoverAObClaimAfterB.aspx
@@ -12,7 +13,7 @@ import { DateInputDirective } from '../../../directives/date-input.directive';
 @Component({
   selector: 'app-tender-cover-aob-claim-after-b',
   standalone: true,
-  imports: [DateInputDirective, CommonModule, FormsModule, NgSelectModule],
+  imports: [DateInputDirective, CommonModule, FormsModule, NgSelectModule, FreezeButtonComponent],
   templateUrl: './tender-cover-aob-claim-after-b.component.html',
   styleUrls: ['../../Suppliers/supplier-po-pages.shared.css', '../../BME/tender-subpage.shared.css'],
 })
@@ -22,6 +23,7 @@ export class TenderCoverAObClaimAfterBComponent implements OnInit {
   tenderList: any[] = [];
   tenderId: number | null = null;
   shown = false;
+  frozen = false; // this tender was frozen just now: the button shows the closed lock
   header: any = null;
   bidders: any[] = [];
   pending = '';
@@ -55,6 +57,7 @@ export class TenderCoverAObClaimAfterBComponent implements OnInit {
   // Picking a tender loads it at once (no Show Data button); clearing hides the data
   onTenderChange(id: any) {
     this.tenderId = id;
+    this.frozen = false;
     if (!id) {
       this.closePopup();
       this.shown = false;
@@ -156,7 +159,7 @@ export class TenderCoverAObClaimAfterBComponent implements OnInit {
   freeze() {
     if (!this.demoFile) return void this.toastr.warning('Please Upload Demo for Bulk');
     if (!/\.pdf$/i.test(this.demoFile.name)) return void this.toastr.warning('Please Choose PDF File for DEMO');
-    if (this.demoFile.size > 1000000) return void this.toastr.warning('File More than 1 MB.');
+    if (this.demoFile.size > 5 * 1024 * 1024) return void this.toastr.warning('File More than 5 MB.');
     if (!this.priceBidDate) return void this.toastr.warning('Enter Price Bid Date');
 
     const fd = new FormData();
@@ -164,15 +167,20 @@ export class TenderCoverAObClaimAfterBComponent implements OnInit {
     fd.append('PriceBidDate', this.priceBidDate);
     fd.append('File', this.demoFile);
 
+    const tenderId = this.tenderId;
     this.spinner.show();
     this.api.post1('Tendercell/FreezeCoverB', fd).subscribe({
-      next: (res: any) => {
+      next: async (res: any) => {
         this.spinner.hide();
         this.toastr.success(res?.message || 'COVER B Shorlisted Successfully');
         this.priceBidDate = '';
         this.demoFile = null;
         if (this.demoFileInput?.nativeElement) this.demoFileInput.nativeElement.value = '';
-        this.load();
+        this.frozen = true;
+        await lockShown();
+        // Freeze is once only: the tender leaves the list
+        this.tenderList = this.tenderList.filter((t) => t.TenderId !== tenderId);
+        if (this.tenderId === tenderId) this.onTenderChange(null);
       },
       error: (err: any) => {
         this.spinner.hide();
