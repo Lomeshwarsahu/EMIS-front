@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
+import { showSuccess } from 'src/app/helper/success-popup';
 import { ApiService } from 'src/app/service/api.service';
 import { DateInputDirective } from '../../../directives/date-input.directive';
 
@@ -214,10 +215,11 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
     }
     this.spinner.show();
     this.api.post1('Tendercell/FinalizeCoverA', { TenderId: this.tenderId, CoverBDate: this.coverBDate }).subscribe({
-      next: (res: any) => {
+      next: async (res: any) => {
         this.spinner.hide();
-        this.toastr.success(res?.message || 'COVER-A Final Summary Sheet Updated Successfully');
         this.coverBDate = '';
+        // Reload after the animation, so the loading spinner does not cover it.
+        await showSuccess(res?.message || 'COVER-A Final Summary Sheet Updated Successfully', true);
         this.load();
       },
       error: (err: any) => {

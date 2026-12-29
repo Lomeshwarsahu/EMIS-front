@@ -4,13 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from 'src/app/service/api.service';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { IndentItemSummaryDTO } from 'src/app/Model/models';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort } from '../report-grid';
 
 @Component({
   selector: 'app-cmho-po-summary',
@@ -42,8 +44,10 @@ export class CmhoPoSummaryComponent {
   totalQuantity: number = 0;
   totalPOValue: number = 0;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno', 'Code', 'ItemName', 'Quantity',
@@ -62,6 +66,7 @@ export class CmhoPoSummaryComponent {
   ngOnInit() {
     this.GetYearsList();
     this.GetItemsList();
+    this.loadData();
   }
 
   GetYearsList() {
@@ -86,15 +91,21 @@ export class CmhoPoSummaryComponent {
     });
   }
 
+  private request?: Subscription;
+
   loadData() {
     this.loading = true;
     const financialYearId = this.selectedYear || 0;
     const itemCode = this.selectedItem || '';
 
-    this.api.get(`Reports/po-summary?financialYearId=${financialYearId}&directorateId=5&itemCode=${itemCode}`)
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+
+    this.request = this.api.get(`Reports/po-summary?financialYearId=${financialYearId}&directorateId=5&itemCode=${itemCode}`)
       .subscribe({
         next: (res: any) => {
-          this.summaryData = (res || []).map((item: any, index: number) => ({
+          // The API has no item filter; the dropdown text is "<item code>-<item name>".
+          const rows = (res || []).filter((r: any) => !this.selectedItem || String(this.selectedItem).startsWith(`${String(r.CODE ?? '').trim()}-`));
+          this.summaryData = rows.map((item: any, index: number) => ({
             sno: index + 1,
             Code: item.Code ?? item.code ?? item.CODE ?? '',
             ItemName: item.ItemName ?? item.itemName ?? item.item_name ?? item.ITEM_NAME ?? '',
@@ -105,8 +116,6 @@ export class CmhoPoSummaryComponent {
             TotalPOValue: item.TotalPOValue ?? item.totalPOValue ?? item.totalPOvalue ?? item.totalPoValue ?? item.total_po_value ?? 0,
           }));
           this.dataSource.data = this.summaryData;
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
           this.calcTotals();
           this.cdr.detectChanges();
           this.loading = false;
@@ -134,13 +143,10 @@ export class CmhoPoSummaryComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'CMHOPOSummary',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'CMHOPOSummary',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

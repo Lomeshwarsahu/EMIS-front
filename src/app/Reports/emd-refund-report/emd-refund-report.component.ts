@@ -6,13 +6,15 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatRadioModule } from '@angular/material/radio';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort } from '../report-grid';
 
 interface EmdRefundRow {
   sno: number;
@@ -56,8 +58,10 @@ export class EmdRefundReportComponent {
   dataSource = new MatTableDataSource<EmdRefundRow>([]);
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno', 'tender_no', 'requested_emd', 'emd_deposit_dt', 'refunded_emd',
@@ -74,9 +78,12 @@ export class EmdRefundReportComponent {
     this.loadData();
   }
 
+  private request?: Subscription;
+
   loadData() {
     this.loading = true;
-    this.api.get('Reports/emd-refund-report').subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get('Reports/emd-refund-report').subscribe({
       next: (res: any) => {
         this.emdData = (res || []).map(
           (item: EmdRefundRow, index: number) => ({
@@ -85,8 +92,6 @@ export class EmdRefundReportComponent {
           }),
         );
         this.dataSource.data = this.emdData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -104,13 +109,10 @@ export class EmdRefundReportComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'EMDRefundReport',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'EMDRefundReport',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

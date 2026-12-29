@@ -8,19 +8,18 @@
         name="selectedSupplierId"
         placeholder="Select Supplier"
         [clearable]="true"
-        (change)="onSupplierChange()">
-        <ng-option *ngFor="let s of supplierList" [value]="s.supplierId">{{ s.supplierName }}</ng-option>
+        (change)="onSupplierChange(); loadData()">
+        <ng-option *ngFor="let s of supplierList" [value]="s.supplier_id">{{ s.supplier_name }}</ng-option>
       </ng-select>
 
       <ng-select
-        [(ngModel)]="selectedTenderId"
+        [(ngModel)]="selectedTenderId" (ngModelChange)="loadData()"
         name="selectedTenderId"
         placeholder="Select Tender No"
         [clearable]="true">
-        <ng-option *ngFor="let t of tenderList" [value]="t.tenderId">{{ t.tenderNo }}</ng-option>
+        <ng-option *ngFor="let t of tenderList" [value]="t.tender_id">{{ t.tender_no }}</ng-option>
       </ng-select>
 
-      <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
       <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="!dispatchData.length">Export Excel</button>
     </div>
 
@@ -31,7 +30,7 @@
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="id">
@@ -39,39 +38,39 @@
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.id ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="supplierName">
+        <ng-container matColumnDef="name">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Supplier Name</th>
-          <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.supplierName || '-' }}</td>
+          <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.name || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="tenderNo">
+        <ng-container matColumnDef="TenderNo">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Tender No</th>
-          <td mat-cell *matCellDef="let element">{{ element.tenderNo || '-' }}</td>
+          <td mat-cell *matCellDef="let element">{{ element.TenderNo || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="emdAmount">
+        <ng-container matColumnDef="EMDAmt">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">EMD Amount</th>
-          <td mat-cell *matCellDef="let element" class="text-center">{{ element.emdAmount ?? '-' }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.EMDAmt ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="emdType">
+        <ng-container matColumnDef="EMDType">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">EMD Type</th>
-          <td mat-cell *matCellDef="let element" class="text-center">{{ element.emdType || '-' }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.EMDType || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="documentNo">
+        <ng-container matColumnDef="EMDDocumentNo">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Document No</th>
-          <td mat-cell *matCellDef="let element">{{ element.documentNo || '-' }}</td>
+          <td mat-cell *matCellDef="let element">{{ element.EMDDocumentNo || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="depositDate">
+        <ng-container matColumnDef="EMDDepositeDt">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Deposit Date</th>
-          <td mat-cell *matCellDef="let element">{{ element.depositDate || '-' }}</td>
+          <td mat-cell *matCellDef="let element">{{ element.EMDDepositeDt || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="entryDate">
+        <ng-container matColumnDef="EntryDate">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Entry Date</th>
-          <td mat-cell *matCellDef="let element">{{ element.entryDate || '-' }}</td>
+          <td mat-cell *matCellDef="let element">{{ element.EntryDate || '-' }}</td>
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
@@ -86,7 +85,7 @@
     </div>
 
     <div class="card-footer p-0" *ngIf="!loading && dispatchData.length">
-      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

@@ -3,12 +3,11 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters">
-      <label class="date-pill"><span>From</span><input aria-label="From date" type="date" name="From date" [(ngModel)]="Fromdt" /></label>
-      <label class="date-pill"><span>To</span><input aria-label="To date" type="date" name="To date" [(ngModel)]="Todt" /></label>
-      <select aria-label="PO Type" [(ngModel)]="poType" name="poType" (change)="onCategoryChange()"><option value="All">All PO</option><option value="NP">Normal Po</option><option value="CP">Covid Po</option></select>
-      <button type="button" class="show-btn" (click)="loadTaxReleaseGrid()">Show Data</button>
+      <label class="date-pill"><span>From</span><input aria-label="From date" type="date" name="From date" [(ngModel)]="Fromdt" (ngModelChange)="loadTaxReleaseGrid()" /></label>
+      <label class="date-pill"><span>To</span><input aria-label="To date" type="date" name="To date" [(ngModel)]="Todt" (ngModelChange)="loadTaxReleaseGrid()" /></label>
+      <select aria-label="PO Type" [(ngModel)]="poType" (ngModelChange)="loadTaxReleaseGrid()" name="poType" ><option value="All">All PO</option><option value="NP">Normal Po</option><option value="CP">Covid Po</option></select>
       <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (keyup)="applyTextFilter($event)" />
-      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'PODetails', sheet: 'PODetails', Props: { Author: 'cgmsc' }})">Export Excel</button>
+      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'ChequeWisePaymentReport', sheet: 'Data', Props: { Author: 'cgmsc' }})">Export Excel</button>
     </div>
 
     <div class="table-wrap">
@@ -83,6 +82,6 @@
                                         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
                                     </table>
     </div>
-    <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+    <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
   </div>
 </div>

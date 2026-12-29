@@ -42,6 +42,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DistrictWiseDetailDTO, IndentConsolidationReportDto } from 'src/app/Model/models';
 import { ActivatedRoute } from '@angular/router';
 import { DateInputDirective } from '../../directives/date-input.directive';
+import { Subscription } from 'rxjs';
+import { connectSort } from '../report-grid';
 
 @Component({
   selector: 'app-indent-rc-po-tender-status',
@@ -68,8 +70,8 @@ import { DateInputDirective } from '../../directives/date-input.directive';
 })
 export class IndentRCPOTenderStatusComponent {
 
-  Yearlist: any = {};
-  Diectoratelist: any = {};
+  Yearlist: any = [];
+  Diectoratelist: any = [];
   selecteditem: any;
   yearid: any;
   BudgetList: any;
@@ -81,8 +83,9 @@ export class IndentRCPOTenderStatusComponent {
   Diectorateid: any;
   dispatchData: IndentConsolidationReportDto[] = [];
   dataSource!: MatTableDataSource<IndentConsolidationReportDto>;
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  private request?: Subscription;
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
   displayedColumns: string[] = [
     'sno', 'Code', 'item_name', 'nosconsignee',
     'totalIndentQTY', 'POQTY', 'RCEndDate',
@@ -107,8 +110,7 @@ export class IndentRCPOTenderStatusComponent {
     this.GetDiectorate();
     this.GetDistricts();
     this.GetBudgetDropdownList();
-
-
+    this.Getitemwisedetail(0, 0);
   }
 
   // https://localhost:7036/api/GenerateNasti/Getyear
@@ -187,20 +189,18 @@ export class IndentRCPOTenderStatusComponent {
     try {
       this.spinner.show();
       const filterPayload = {
-        financialYearId: yearid ? yearid : this.yearid,
-        directorateId: Diectorateid ? Diectorateid : this.Diectorateid
+        financialYearId: yearid || this.yearid || 0,
+        directorateId: Diectorateid || this.Diectorateid || 0
       };
       // this.api.get(`GMFI/GetConsolidatedGridData?yearId=${yearid1}&directorateId=${Diectorateid1}`).subscribe(
-      this.api.post1('GMFI/GetConsolidatedGridData', filterPayload).subscribe(
+      this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.post1('GMFI/GetConsolidatedGridData', filterPayload).subscribe(
         (res: any) => {
           this.dispatchData = res.map((item: IndentConsolidationReportDto, index: number) => ({
             ...item,
             sno: index + 1,
           }));
-          console.log('GetConsolidationReport=:', this.dispatchData);
           this.dataSource.data = this.dispatchData;
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
           this.cdr.detectChanges();
           this.spinner.hide();
         },
@@ -223,19 +223,13 @@ export class IndentRCPOTenderStatusComponent {
   }
 
   onSelectedItem(years: any) {
-    this.yearid = years.financial_year_id;
-    console.log(years.financial_year_id);
-    console.log(years.year);
+    this.yearid = years?.financial_year_id;
   }
   onSelectedDiectorate(Diectorate: any) {
-    this.Diectorateid = Diectorate.facility_aut_id;
-    console.log(Diectorate.financial_year_id);
-    console.log(Diectorate.year);
+    this.Diectorateid = Diectorate?.facility_aut_id;
   }
   onSelectedDistricts(Districts: any) {
-    this.Districtsid = Districts.DP_DistrictID;
-    console.log(Districts.financial_year_id);
-    console.log(Districts.year);
+    this.Districtsid = Districts?.DP_DistrictID;
   }
 
   GetitemFulldetail(IndentConsolidationId: any) {

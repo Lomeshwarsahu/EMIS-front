@@ -6,13 +6,15 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatRadioModule } from '@angular/material/radio';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 interface TenderStatusRow {
   sno: number;
@@ -71,12 +73,14 @@ export class TenderStatusComponent {
   loading: boolean = false;
   searchText: string = '';
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
-    'sno', 'tender_no', 'tender_date', 'no_of_items', 'cover_a_entry',
-    'cover_b_entry', 'cover_demo', 'cover_c', 'tender_status',
+    'sno', 'tender_no', 'tender_date', 'total_items', 'cover_a_entry',
+    'cover_b_entry', 'cover_demo', 'cover_c', 'finalstatus',
     'price_not_found', 'price_found', 'price_entry', 'accept_reject', 'tender_description',
   ];
 
@@ -113,23 +117,24 @@ export class TenderStatusComponent {
     });
   }
 
+  private request?: Subscription;
+
   loadData() {
     if (!this.yearId) {
       this.toastr.warning('Please select a financial year.');
       return;
     }
     this.loading = true;
-    this.api.get(`Reports/tender-status?yearId=${this.yearId}&statusId=${this.statusId}`).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(`Reports/tender-status?yearId=${this.yearId}&statusId=${this.statusId}`).subscribe({
       next: (res: any) => {
-        this.tenderData = (res || []).map(
+        this.tenderData = latestFirst(res, 'tender_date').map(
           (item: TenderStatusRow, index: number) => ({
             ...item,
             sno: index + 1,
           }),
         );
         this.dataSource.data = this.tenderData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -147,14 +152,11 @@ export class TenderStatusComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'TenderStatus',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'TenderStatus',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 
   getStatusClass(status: string): string {

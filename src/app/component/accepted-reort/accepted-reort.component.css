@@ -1,0 +1,5 @@
+
+/* Display only: Export Excel copies the cell text, so rates stay plain numbers there */
+.rupee::before {
+  content: '₹';
+}

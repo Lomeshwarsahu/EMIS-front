@@ -7,6 +7,8 @@ import { environment } from 'src/environments/environment';
 import { DmePageSkeletonComponent } from '../../component/DME/shared/dme-page-skeleton/dme-page-skeleton.component';
 import { apiErrorMessage } from '../../component/DME/shared/session.util';
 import { MatPaginatorModule } from '@angular/material/paginator';
+import { Subscription } from 'rxjs';
+import { latestFirst } from '../report-grid';
 import { ListPager } from 'src/app/helper/list-pager';
 
 interface YearOption {
@@ -70,7 +72,9 @@ export class EligibleReportComponent implements OnInit {
   summaryRows: EligibleSummaryRow[] = [];
   detailRows: EligibleDetailRow[] = [];
   view: 'none' | 'summary' | 'detail' = 'none';
+  mode: 'summary' | 'detail' = 'detail';
   loading = false;
+  private request?: Subscription;
 
   constructor(
     private readonly http: HttpClient,
@@ -81,12 +85,19 @@ export class EligibleReportComponent implements OnInit {
     this.loadYears();
     this.loadDirectorates();
     this.loadItems();
+    this.load();
   }
 
-  showSummary(): void {
+  load(): void {
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    if (this.mode === 'summary') this.showSummary();
+    else this.showDetail();
+  }
+
+  private showSummary(): void {
     this.view = 'none';
     this.loading = true;
-    this.http.get<EligibleSummaryRow[]>(`${this.apiRoot}eligible-summary`).subscribe({
+    this.request = this.http.get<EligibleSummaryRow[]>(`${this.apiRoot}eligible-summary`).subscribe({
       next: (res) => {
         this.pager.reset();
         this.summaryRows = this.mapSummary(res);
@@ -100,11 +111,7 @@ export class EligibleReportComponent implements OnInit {
     });
   }
 
-  showDetail(): void {
-    if (!this.selectedYear || !this.selectedDirectorate) {
-      this.toastr.warning('Select Financial Year and Directorate.');
-      return;
-    }
+  private showDetail(): void {
     this.view = 'none';
     this.loading = true;
     let params = new HttpParams()
@@ -113,12 +120,12 @@ export class EligibleReportComponent implements OnInit {
     if (this.selectedItem !== '0') {
       params = params.set('itemCode', this.selectedItem);
     }
-    this.http
+    this.request = this.http
       .get<EligibleDetailRow[]>(`${this.apiRoot}eligible-detail`, { params })
       .subscribe({
         next: (res) => {
           this.detailPager.reset();
-          this.detailRows = this.mapDetail(res);
+          this.detailRows = latestFirst(this.mapDetail(res), 'ConsolidatedDate');
           this.view = 'detail';
           this.loading = false;
         },
@@ -132,7 +139,7 @@ export class EligibleReportComponent implements OnInit {
   private loadYears(): void {
     this.http.get<YearOption[]>(`${this.apiRoot}eligible-financial-years`).subscribe({
       next: (res) => {
-        this.financialYears = [{ Key: 0, Value: '--Select Fin Year--' }, ...this.mapPairs(res)];
+        this.financialYears = [{ Key: 0, Value: 'All Financial Years' }, ...this.mapPairs(res)];
       },
       error: (e) => this.toastr.error(apiErrorMessage(e, 'Could not load financial years.')),
     });
@@ -141,7 +148,7 @@ export class EligibleReportComponent implements OnInit {
   private loadDirectorates(): void {
     this.http.get<DirectorateOption[]>(`${this.apiRoot}eligible-directorates`).subscribe({
       next: (res) => {
-        this.directorates = [{ Key: 0, Value: '--Select Directorate--' }, ...this.mapPairs(res)];
+        this.directorates = [{ Key: 0, Value: 'All Directorates' }, ...this.mapPairs(res)];
       },
       error: (e) => this.toastr.error(apiErrorMessage(e, 'Could not load directorates.')),
     });
@@ -150,7 +157,7 @@ export class EligibleReportComponent implements OnInit {
   private loadItems(): void {
     this.http.get<ItemOption[]>(`${this.apiRoot}eligible-items`).subscribe({
       next: (res) => {
-        this.items = [{ ItemCode: '0', ItemName: '--All--' }, ...(Array.isArray(res) ? res : [])];
+        this.items = [{ ItemCode: '0', ItemName: 'All Items' }, ...(Array.isArray(res) ? res : [])];
       },
       error: (e) => this.toastr.error(apiErrorMessage(e, 'Could not load items.')),
     });

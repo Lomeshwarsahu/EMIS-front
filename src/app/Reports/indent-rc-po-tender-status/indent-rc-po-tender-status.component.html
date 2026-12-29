@@ -3,11 +3,10 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters">
-      <ng-select [items]="Yearlist" bindLabel="year" bindValue="financial_year_id" appendTo="body" [(ngModel)]="selecteditem" name="selecteditem" placeholder="Select year" (change)="onSelectedItem($event)"> </ng-select>
-      <ng-select [items]="Diectoratelist" bindLabel="facility_aut_name" bindValue="facility_aut_id" appendTo="body" name="selectedDiectorate" placeholder="Select Diectorate" (change)="onSelectedDiectorate($event)"> </ng-select>
-      <button type="button" class="show-btn" (click)="Getitemwisedetail(0,0)">Show Data</button>
+      <ng-select [items]="Yearlist" bindLabel="year" bindValue="financial_year_id" appendTo="body" [(ngModel)]="selecteditem" name="selecteditem" placeholder="Select year" (change)="onSelectedItem($event); Getitemwisedetail(0, 0)"> </ng-select>
+      <ng-select [items]="Diectoratelist" bindLabel="facility_aut_name" bindValue="facility_aut_id" appendTo="body" name="selectedDiectorate" placeholder="Select Diectorate" (change)="onSelectedDiectorate($event); Getitemwisedetail(0, 0)"> </ng-select>
       <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (keyup)="applyTextFilter($event)" />
-      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx')">Export Excel</button>
+      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'IndentRCPOTenderStatus', sheet: 'Data', Props: { Author: 'cgmsc' }})">Export Excel</button>
     </div>
 
     <div class="table-wrap">
@@ -16,7 +15,7 @@
 
       <ng-container matColumnDef="sno">
         <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-        <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+        <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ element.sno }}</td>
       </ng-container>
       <ng-container matColumnDef="Code">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
@@ -55,7 +54,7 @@
       </tr>
     </table>
     </div>
-    <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons class="border-0"></mat-paginator>
+    <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons class="border-0"></mat-paginator>
   </div>
 </div>
 

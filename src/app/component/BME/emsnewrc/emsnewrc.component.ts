@@ -1,6 +1,6 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { Component } from '@angular/core';
-import { ChangeDetectorRef, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, OnDestroy, TemplateRef, ViewChild } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -16,18 +16,19 @@ import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
 import { NgForm } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 declare var bootstrap: any;
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatOptionModule } from '@angular/material/core';
-import { MatDialogModule } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
+import Swal from 'sweetalert2';
+import * as XLSX from 'xlsx';
+import { showSuccess } from '../../../helper/success-popup';
 import { DateInputDirective } from '../../../directives/date-input.directive';
 
 @Component({
@@ -44,17 +45,15 @@ import { DateInputDirective } from '../../../directives/date-input.directive';
     MatTabsModule,
     MaterialModule,
     MatSortModule,
-    MatPaginatorModule,
     MatTableModule,
     MatDialogModule,
     MatSelectModule,
     MatOptionModule,
-    MatTableExporterModule,
   ],
   templateUrl: './emsnewrc.component.html',
   styleUrl: './emsnewrc.component.css',
 })
-export class EMSNEWRCComponent {
+export class EMSNEWRCComponent implements OnDestroy {
   mappingForm!: FormGroup;
   showForm: boolean = true;
   showtable: boolean = true;
@@ -69,8 +68,9 @@ Taxlist:any;
   Tenderno:any;
   dispatchData: any[] = [];
   dataSource!: MatTableDataSource<any>;
-  @ViewChild('paginator') paginator!: MatPaginator;
   @ViewChild('sort') sort!: MatSort;
+  @ViewChild('itemDialog') itemDialog!: TemplateRef<unknown>;
+  private itemDialogRef?: MatDialogRef<unknown>;
 displayedColumns: string[] = [
   'sno',
   'ItemName',
@@ -93,7 +93,6 @@ displayedColumns: string[] = [
   ];
   supplierId:any;
   sName:any;
-activeTab: number = 1;
 itemData: any = {
   AwardOfContractId: null, 
   ItemId: null,
@@ -127,12 +126,10 @@ year:any;
     private cdr: ChangeDetectorRef,
     private router: Router,
     private route: ActivatedRoute,
+    private dialog: MatDialog,
   ) {
     this.dataSource = new MatTableDataSource<any>([]);
   }
-switchTab(tabNumber: number) {
-  this.activeTab = tabNumber;
-}
   statusView = false;
   readOnly = false;
   statusError = '';
@@ -143,7 +140,6 @@ switchTab(tabNumber: number) {
     const award = this.route.snapshot.paramMap.get('awardId');
     if (award === null) {
       this.Getyear();
-      this.GetTaxlist();
       return;
     }
 
@@ -188,86 +184,67 @@ switchTab(tabNumber: number) {
       error: () => this.statusError = 'Unable to load this contract.',
     });
   }
-  //https://localhost:7036/api/BME/GetSuppliersByTenderId/120
+  // Suppliers with an accepted rate and items still without a contract (legacy SupplierNameTender).
   GetSuppliersByTenderId(event: any) {
-    if (event) {
-      // debugger
-      this.tenderId = event.Tenderid;
-      this.Tenderno = event.Tenderno;
-      // const selectedTenderId = event.Tenderid;
-      // console.log('Selected Tender ID:', selectedTenderId);
-      this.api.get(`BME/GetSuppliersByTenderId/${ this.tenderId}`).subscribe({
-        next: (res: any) => {
-          this.Supplierrlist = res;
-          console.log('Supplierrlist', res);
-        },
-        error: (err: any) => {
-          console.log('Error fetching mapped items:', err);
-        },
-      });
+    this.contractData.SupplierId = null;
+    this.Supplierrlist = [];
+    this.tenderId = event?.Tenderid;
+    this.Tenderno = event?.Tenderno;
+    if (!event) return;
 
-      // this.api.get(`BME/GetSuppliersByTenderId/${selectedTenderId}`)...
-    } else {
-      console.log('Tender cleared');
-      // this.supplierList = [];
-    }
+    const tenderId = event.Tenderid;
+    this.api.get(`BME/GetAcceptedSuppliersByTenderId/${tenderId}`).subscribe({
+      next: (res: any) => {
+        if (this.tenderId === tenderId) this.Supplierrlist = res;
+      },
+      error: () => this.toastr.error('Failed to load suppliers.', 'Error'),
+    });
   }
-  // https://localhost:7036/api/GenerateNasti/Getyear
 
   Getyear() {
     this.api.get('GenerateNasti/Getyear').subscribe({
       next: (res: any) => {
-        const ylist = res;
-        //  this.yearlist  = ylist.filter((y: { financial_year_id: number; }) => y.financial_year_id >= 14);
-        this.yearlist = ylist
-          .filter(
-            (y: { financial_year_id: number }) => y.financial_year_id >= 14,
-          )
-          .sort(
-            (
-              a: { financial_year_id: number },
-              b: { financial_year_id: number },
-            ) => a.financial_year_id - b.financial_year_id,
-          );
+        // The API returns the latest year first; keep that order.
+        this.yearlist = res.filter((y: any) => y.financial_year_id >= 14);
+        this.selectCurrentYear();
       },
-      error: (err: any) => {
-        console.log('Error fetching mapped items:', err);
-      },
+      error: () => this.toastr.error('Failed to load financial years.', 'Error'),
     });
   }
-  // https://localhost:7036/api/BME/GetTenderlist
-  GetTenderlist(event: any) {
-  
-    // debugger
-    if (event) {
-      this.yearId = event.financial_year_id;
-      this.year = event.year;
-      console.log('yearId', this.yearId);
 
-      const selectedyearId = event.financial_year_id;
-      // console.log('financial_year_id:', selectedyearId);
-
-      this.api.get(`BME/GetTenderlist/${selectedyearId}`).subscribe({
-        next: (res: any) => {
-          this.Tenderlist = res;
-        },
-        error: (err: any) => {
-          console.log('Error fetching mapped items:', err);
-        },
-      });
-
-      // this.api.get(`BME/GetSuppliersByTenderId/${selectedTenderId}`)...
-    } else {
-      console.log('Tender cleared');
-      // this.supplierList = [];
-    }
+  /** Current financial year is selected on open, as in legacy EMSNEWRC. */
+  private selectCurrentYear() {
+    this.api.get('GenerateNasti/GetCurrentYear').subscribe({
+      next: (res: any) => {
+        const current = this.yearlist.find(y => y.financial_year_id === res?.financial_year_id);
+        if (!current || this.contractData.FinancialYearId) return;
+        this.contractData.FinancialYearId = current.financial_year_id;
+        this.GetTenderlist(current);
+      },
+      error: () => {}, // the user can still pick a year
+    });
   }
+
+  GetTenderlist(event: any) {
+    this.contractData.TenderId = null;
+    this.Tenderlist = [];
+    this.GetSuppliersByTenderId(null);
+    this.yearId = event?.financial_year_id;
+    this.year = event?.year;
+    if (!event) return;
+
+    const yearId = event.financial_year_id;
+    this.api.get(`BME/GetTenderlist/${yearId}`).subscribe({
+      next: (res: any) => {
+        if (this.yearId === yearId) this.Tenderlist = res;
+      },
+      error: () => this.toastr.error('Failed to load tenders.', 'Error'),
+    });
+  }
+
   OnselectSupplierrlist(event: any) {
-    // debugger;
-    this.suppId = event.sId;
-    this.sName = event.sName;
-     this.GetTenderItemDetails(this.tenderId,this.suppId,0);
-    console.log(' this.suppId', this.suppId);
+    this.suppId = event?.sId;
+    this.sName = event?.sName;
   }
   Onselectstatus(event: any) {
     // debugger;
@@ -289,6 +266,25 @@ switchTab(tabNumber: number) {
       },
     });
   }
+  /** Fills basic rate, GST % and unit price from the accepted tender rate (legacy SetBasicGST). */
+  onSelectItem(event: any) {
+    this.itemData.BasicRate = null;
+    this.itemData.Percentage = null;
+    this.itemData.SingleUnitPrice = null;
+    if (!event) return;
+
+    const itemId = event.ItemId;
+    this.api.get(`BME/GetTenderItemDetails/${this.tenderId}/${this.suppId}/${itemId}`).subscribe({
+      next: (res: any) => {
+        if (this.isEditMode || this.itemData.ItemId !== itemId) return;
+        this.itemData.BasicRate = res.BasicRate;
+        this.itemData.Percentage = res.Gst;
+        this.calculateUnitPrice();
+      },
+      error: () => this.toastr.error('Failed to load the rate for this item.', 'Error'),
+    });
+  }
+
 // https://localhost:7036/api/BME/GetTaxlist
    GetTaxlist() {
 //  debugger
@@ -324,7 +320,6 @@ getContractItems() {
       this.cdr.detectChanges();
 
       this.dataSource.data = this.dispatchData;
-      this.dataSource.paginator = this.paginator;
       this.dataSource.sort = this.sort;
       this.cdr.detectChanges();
       this.spinner.hide();
@@ -336,6 +331,47 @@ getContractItems() {
     },
   });
 }
+
+  /** Contract details on top, then every item that matches the search, in the order shown (no Action column). */
+  buildItemSheet(): XLSX.WorkSheet {
+    const columns: [string, string, number][] = [ // key, heading, width
+      ['', 'S.No', 14], ['ItemName', 'Item Name', 45], ['NoOfDaysForSupply', 'Supply Days', 12],
+      ['BasicRate', 'Basic Rate (Rs.)', 17], ['TaxTypeName', 'Tax Type', 12], ['Percentage', 'Tax %', 8],
+      ['SingleUnitPrice', 'Unit Price (Rs.)', 17], ['LicenceNumber', 'Licence No', 22], ['Make', 'Make', 20],
+      ['Model', 'Model', 20], ['SupplyCategory', 'Category', 12],
+    ];
+    const items = this.dataSource.sortData(this.dataSource.filteredData.slice(), this.sort);
+    const top = [
+      ['Rate Contract Items'],
+      ['Contract No.', this.contractNumber],
+      ['Supplier', this.sName || '-'],
+      ['Tender', this.Tenderno || '-'],
+      ['Financial Year', this.year || '-'],
+      ['Contract Date', this.showDate(this.summaryContractDate)],
+      ['Status', this.readOnly ? 'Complete' : 'Incomplete'],
+      [],
+      columns.map(([, heading]) => heading),
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ...top,
+      ...items.map((item: any, index: number) => columns.map(([key]) => key ? item[key] ?? '' : index + 1)),
+    ]);
+    sheet['!cols'] = columns.map(([, , wch]) => ({ wch }));
+    sheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } }];
+    items.forEach((_: any, index: number) => {
+      for (const c of [3, 6]) { // rates stay numbers, shown with two decimals
+        const cell = sheet[XLSX.utils.encode_cell({ r: top.length + index, c })];
+        if (cell?.t === 'n') cell.z = '#,##0.00';
+      }
+    });
+    return sheet;
+  }
+
+  exportExcel() {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, this.buildItemSheet(), 'Contract Items');
+    XLSX.writeFile(book, `Contract_Items_${String(this.contractNumber).replace(/[\\/:*?"<>|]+/g, '-')}.xlsx`);
+  }
 
   applyTextFilter(event: Event) {
     const filterValue = (event.target as HTMLInputElement).value;
@@ -365,21 +401,17 @@ onSubmit(form: any): void {
   this.api.post2('BME/GenerateContract', payload).subscribe({
     next: (response: any) => {
       this.spinner.hide();
-       this.awardOfContractId=response.awardOfContractId;
-      this.contractNumber=response.contractNumber;
-      this.summaryContractDate = payload.ContractDate ? payload.ContractDate.split('-').reverse().join('/') : '';
-      this.finalizeData = { ContractSignDate: payload.ContractDate || '', ContractDuration: 24 };
-      this.calculateEndDate();
-      // "awardOfContractId": 671,
-      // "contractNumber": "Cont/150/1/2021-2022"
-      this.toastr.success(response.message || 'Contract Generated Successfully!', 'Success');
-
-      form.resetForm();
-      this.contractData = { FinancialYearId: null, TenderId: null, SupplierId: null, ContractDate: '' };
+      // The new contract is the first row there; its Incomplete link opens the item page.
+      this.showSuccessThenDashboard(response.message || 'Contract Generated Successfully!');
     },
     error: (err: any) => {
       this.spinner.hide();
       console.error('API Error:', err);
+      if (err.status === 409 && err.error?.awardOfContractId) {
+        this.toastr.warning(err.error.message, 'Already saved');
+        this.router.navigate(['/contracts/status', err.error.awardOfContractId]);
+        return;
+      }
       this.toastr.error(err.error?.message || 'Something went wrong.', 'Error');
     }
   });
@@ -388,6 +420,8 @@ onSubmit(form: any): void {
 onReset(form: any): void {
   form.resetForm();
   this.contractData = { FinancialYearId: null, TenderId: null, SupplierId: null, ContractDate: '' };
+  this.GetTenderlist(null);
+  this.selectCurrentYear();
 }
 
 
@@ -428,10 +462,8 @@ onSubmitItem(form: any): void {
   this.api.post2('BME/AddContractItem', payload).subscribe({
     next: (response: any) => {
       this.spinner.hide();
-      this.toastr.success('Item Added Successfully!', 'Success');
-      
-      form.resetForm();
-      this.itemData = { DomesticImported: '0' }; 
+      showSuccess('Item Added Successfully');
+      this.itemDialogRef?.close();
       this.getContractItems();
       this.GetTenderItemDetails(this.tenderId, this.suppId, 0);
     },
@@ -451,6 +483,11 @@ finalizeData: any = {
 
 calculatedEndDate: Date | null = null; 
 
+/** API dates are dd/MM/yyyy; the page shows dd-MM-yyyy like the date boxes. */
+showDate(value?: string): string {
+  return value ? value.replace(/\//g, '-') : '-';
+}
+
 calculateEndDate() {
   if (this.finalizeData.ContractSignDate && this.finalizeData.ContractDuration) {
     const startDate = new Date(this.finalizeData.ContractSignDate);
@@ -467,7 +504,7 @@ calculateEndDate() {
   }
 }
 
-onFinalizeRC(form: any): void {
+async onFinalizeRC(form: any): Promise<void> {
   if (form.invalid) {
     this.toastr.warning('Please provide a valid Start Date and Duration.', 'Warning');
     return;
@@ -477,6 +514,23 @@ onFinalizeRC(form: any): void {
     this.toastr.error('Contract ID is missing. Please generate the contract first.', 'Error');
     return;
   }
+
+  const count = this.dataSource.data.length;
+  const { isConfirmed } = await Swal.fire({
+    title: 'Finalize this contract?',
+    text: `${this.contractNumber} with ${count} item${count === 1 ? '' : 's'} will be valid from `
+      + `${formatDate(this.finalizeData.ContractSignDate, 'dd-MM-yyyy', 'en-US')} to ${this.calculatedEndDate ? formatDate(this.calculatedEndDate, 'dd-MM-yyyy', 'en-US') : '-'}. `
+      + 'You cannot add or edit items after this.',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, Finalize',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#15803d',
+    cancelButtonColor: '#64748b',
+    reverseButtons: true,
+    focusCancel: true,
+    customClass: { cancelButton: 'rounded-pill' },
+  });
+  if (!isConfirmed) return;
 
   this.spinner.show();
 
@@ -489,9 +543,7 @@ onFinalizeRC(form: any): void {
   this.api.put('BME/FinalizeContract', payload).subscribe({
     next: (res: any) => {
       this.spinner.hide();
-      this.toastr.success(res.message || 'RC Finalized Successfully!', 'Success');
-      
-      this.router.navigate(['/contracts/dashboard']);
+      this.showSuccessThenDashboard(res.message || 'RC Finalized Successfully!');
     },
     error: (err: any) => {
       this.spinner.hide();
@@ -506,8 +558,39 @@ onFinalizeRC(form: any): void {
 
 
 
+addItem() {
+  this.isEditMode = false;
+  this.itemData = { DomesticImported: '0' };
+  this.openItemDialog();
+}
+
+/** The popup is outside the page wrapper, so it needs Bootstrap's own dark theme. */
+darkTheme = false;
+
+/** The form is created on each open, so it never keeps values from the previous item. */
+private openItemDialog() {
+  this.darkTheme = document.documentElement.dataset['theme'] === 'dark';
+  this.itemDialogRef = this.dialog.open(this.itemDialog, {
+    width: '960px', maxWidth: '95vw', maxHeight: '90vh',
+    disableClose: true, // an outside click must not lose typed data; Cancel closes it
+    ariaLabelledBy: 'item-dialog-title',
+  });
+}
+
+private destroyed = false;
+
+/** The page changes only after the success animation has finished. */
+private async showSuccessThenDashboard(message: string): Promise<void> {
+  await showSuccess(message, true);
+  if (!this.destroyed) this.router.navigate(['/contracts/dashboard']);
+}
+
+ngOnDestroy() {
+  this.destroyed = true;
+  this.itemDialogRef?.close();
+}
+
 editItem(rowData: any) {
-  this.activeTab = 1;
   this.isEditMode = true;
 
   this.itemData = {
@@ -526,7 +609,7 @@ editItem(rowData: any) {
     DomesticImported: rowData.SupplyCategory === 'Imported' ? '1' : '0' 
   };
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  this.openItemDialog();
 }
 
 onUpdateContractItem(form: any): void {
@@ -546,19 +629,16 @@ onUpdateContractItem(form: any): void {
     SingleUnitPrice: Number(this.itemData.SingleUnitPrice),
     LicenceNumber: this.itemData.LicenceNumber,
     Make: this.itemData.Make,
-    Model: this.itemData.Model
+    Model: this.itemData.Model,
+    DomesticImported: this.itemData.DomesticImported
   };
 
   // PUT API Call
   this.api.put('BME/UpdateContractItems', updatePayload).subscribe({
     next: (res: any) => {
       this.spinner.hide();
-      this.toastr.success(res.message || 'Item Updated Successfully!', 'Success');
-      
-      form.resetForm();
-      this.isEditMode = false;
-      this.itemData = { DomesticImported: '0' }; 
-      
+      showSuccess(res.message || 'Item Updated Successfully!');
+      this.itemDialogRef?.close();
       this.getContractItems();
     },
     error: (err: any) => {
@@ -577,11 +657,6 @@ onSubmitItem1(form: any): void {
   }
 }
 
-cancelEdit(form: any) {
-  form.resetForm();
-  this.isEditMode = false;
-  this.itemData = { DomesticImported: '0' };
-}
   // https://localhost:7036/api/BME/GenerateContract
   // {
   // "message": "Contract Generated Successfully",

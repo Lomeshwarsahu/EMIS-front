@@ -7,6 +7,7 @@ import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../../../environments/environment';
 import { apiErrorMessage, resolveLoginUserId } from '../../shared/session.util';
+import { showSuccess } from 'src/app/helper/success-popup';
 import { printHtmlInFrame } from 'src/app/helper/print-window';
 import { buildDmeIndentPrintHtml } from './dme-indent-print';
 import { DateInputDirective } from '../../../../directives/date-input.directive';
@@ -503,11 +504,12 @@ export class DmeFacAddIndentComponent implements OnInit, OnDestroy {
     this.http
       .post<{ message?: string }>(`${this.orderApi}facility-indents/${this.indentId}/finalize`, form)
       .subscribe({
-        next: (res) => {
+        next: async (res) => {
           this.finalizeLoading = false;
           this.showFinalizeModal = false;
-          this.toastr.success(res?.message ?? 'Uploaded Successfully.');
-          void this.router.navigate(['/indents/annual-indent']);
+          // The page changes only after the success animation has finished.
+          await showSuccess(res?.message ?? 'Uploaded Successfully.', true);
+          if (!this.destroyed) void this.router.navigate(['/indents/annual-indent']);
         },
         error: (e) => {
           this.finalizeLoading = false;
@@ -516,7 +518,10 @@ export class DmeFacAddIndentComponent implements OnInit, OnDestroy {
       });
   }
 
+  private destroyed = false;
+
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.stopOtpCooldown();
   }
 

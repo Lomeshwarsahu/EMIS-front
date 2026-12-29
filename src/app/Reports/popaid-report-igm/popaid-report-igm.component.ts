@@ -6,7 +6,7 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
@@ -16,6 +16,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatRadioModule } from '@angular/material/radio';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
 import { DateInputDirective } from '../../directives/date-input.directive';
+import { Subscription } from 'rxjs';
+import { connectSort, dateRange, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-popaid-report-igm',
@@ -51,8 +53,10 @@ export class PopaidReportIgmComponent {
   dataSource!: MatTableDataSource<any>;
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno', 'poNo', 'poDate', 'outwardNo', 'supplierName', 'sanctionDate',
@@ -68,25 +72,26 @@ export class PopaidReportIgmComponent {
     this.dataSource = new MatTableDataSource<any>([]);
   }
 
-  ngOnInit() {}
+  ngOnInit() {
+    this.loadData();
+  }
+
+  private request?: Subscription;
 
   loadData() {
-    if (!this.fromDate || !this.toDate) {
-      this.toastr.warning('Please select both from and to dates.');
-      return;
-    }
+    const { fromDate, toDate } = dateRange(this.fromDate, this.toDate);
     this.loading = true;
-    const apiUrl = `Reports/popaid-report-igm?poType=${this.poType}&fromDate=${this.fromDate}&toDate=${this.toDate}`;
+    const apiUrl = `Reports/popaid-report-igm?poType=${this.poType}&fromDate=${fromDate}&toDate=${toDate}`;
 
-    this.api.get(apiUrl).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+
+    this.request = this.api.get(apiUrl).subscribe({
       next: (res: any) => {
-        this.dispatchData = (res || []).map((item: any, index: number) => ({
+        this.dispatchData = latestFirst(res, 'chequeDate').map((item: any, index: number) => ({
           ...item,
           sno: index + 1,
         }));
         this.dataSource.data = this.dispatchData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -104,13 +109,10 @@ export class PopaidReportIgmComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'POPaidReportIGM',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'POPaidReportIGM',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

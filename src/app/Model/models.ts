@@ -1294,6 +1294,7 @@ export interface IndentPoTenderSummaryDrillDownDTO {
 }
 
 export interface TenderLiveStatusDTO {
+  CSID?: number;
   nos_of_tender?: number;
   cover_status?: string;
   items?: number;

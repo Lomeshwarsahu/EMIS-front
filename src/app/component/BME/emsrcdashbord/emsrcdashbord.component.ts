@@ -89,6 +89,7 @@ displayedColumns: string[] = [
   'contractDuration', 
   'contractSignDate', 
   'contractEndDate',
+  'expiry',
   'status'
 ];
   selectedItems: number[] = [];
@@ -96,6 +97,15 @@ status=[{value:0,name:'All'},{value:'C',name:'Completed'},{value:'I',name:'Incom
 
 ]
   tenderId: any = '';
+
+  readonly expiryOptions = [
+    { value: 'active', name: 'Not expired' },
+    { value: '30', name: 'Expiring in 30 days' },
+    { value: '60', name: 'Expiring in 60 days' },
+    { value: '90', name: 'Expiring in 90 days' },
+    { value: 'expired', name: 'Expired' },
+  ];
+  expiry = '';
 
   /** Server-side paging: each call fetches only the rows of the current paginator page. */
   totalCount = 0;
@@ -109,7 +119,8 @@ status=[{value:0,name:'All'},{value:'C',name:'Completed'},{value:'I',name:'Incom
   private readonly exportColumns: [string, string][] = [
     ['ContractNumber', 'Contract No.'], ['ContractDate', 'Contract Date'], ['SupplierName', 'Supplier Name'],
     ['TenderNo', 'Tender No.'], ['TenderDate', 'Tender Date'], ['ContractDuration', 'Duration'],
-    ['ContractSignDate', 'Sign Date'], ['ContractEndDate', 'End Date'], ['Status', 'Status'],
+    ['ContractSignDate', 'Sign Date'], ['ContractEndDate', 'End Date'],
+    ['ValidTill', 'Valid Till (with extension)'], ['DaysToExpiry', 'Expiry'], ['Status', 'Status'],
   ];
 
   constructor(
@@ -178,8 +189,7 @@ GetSuppliersByTenderId(event: any) {
        const ylist= res; 
         //  this.yearlist  = ylist.filter((y: { financial_year_id: number; }) => y.financial_year_id >= 14);
          this.yearlist = ylist
-  .filter((y: { financial_year_id: number; }) => y.financial_year_id >= 14)
-  .sort((a: { financial_year_id: number; }, b: { financial_year_id: number; }) => a.financial_year_id - b.financial_year_id);
+  .filter((y: { financial_year_id: number; }) => y.financial_year_id >= 14); // API order: latest year first
       },
       error: (err: any) => {
         console.log('Error fetching mapped items:', err);
@@ -217,6 +227,16 @@ GetSuppliersByTenderId(event: any) {
     this.statusvalue = event ? event.value : '';
     this.GetRCreports();
   }
+  onSelectExpiry(event: any) {
+    this.expiry = event?.value ?? '';
+    this.GetRCreports();
+  }
+
+  expiryLabel(days: number): string {
+    if (days < 0) return 'Expired';
+    if (days === 0) return 'Expires today';
+    return days <= 90 ? `${days} day${days === 1 ? '' : 's'} left` : 'Not expired';
+  }
 // https://localhost:7036/api/BME/GetRCreports?financialYearId=14&tenderId=12&supplierId=0&status=0&page=1&pageSize=50
   /** Filters, search or sort changed: go back to the first page. */
   GetRCreports() {
@@ -231,6 +251,7 @@ GetSuppliersByTenderId(event: any) {
       supplierId: this.suppId ?? '', status: this.statusvalue ?? '',
       page, pageSize: this.pageSize,
     };
+    if (this.expiry) params['expiry'] = this.expiry;
     if (this.searchText) params['search'] = this.searchText;
     if (sortDir) { params['sortBy'] = this.sort.active; params['sortDir'] = sortDir; }
     return params;
@@ -275,6 +296,7 @@ GetSuppliersByTenderId(event: any) {
             for (const [key, label] of this.exportColumns) {
               out[label] = key === 'Status'
                 ? (row.Status === 'C' ? 'Complete' : row.Status === 'I' ? 'Incomplete' : 'NA')
+                : key === 'DaysToExpiry' ? (row.DaysToExpiry == null ? '' : this.expiryLabel(row.DaysToExpiry))
                 : row[key];
             }
             return out;

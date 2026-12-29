@@ -1,0 +1,304 @@
+/* Colours come from the global .add-btn / .export-btn; only size and layout here. */
+.add-btn,
+.item-actions .export-btn {
+  min-height: 32px;
+  padding: 4px 16px;
+  font-size: 13px;
+}
+
+.item-search {
+  width: 260px;
+}
+
+/* Stays centred in view while the wide table header scrolls sideways */
+.empty-items {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 16px;
+  color: #64748b;
+}
+
+.empty-icon {
+  font-size: 2.25rem;
+  line-height: 1;
+  opacity: 0.4;
+}
+
+.item-form {
+  color: #0f172a;
+}
+
+.item-form[data-bs-theme='dark'] {
+  color: #e5e7eb;
+}
+
+/* The popup renders outside .page-outlet-wrapper, so the global .add-btn colours do not reach it */
+.dialog-title {
+  margin: 0 0 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--bs-border-color, #e2e8f0);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.dialog-save,
+.dialog-save:hover,
+.dialog-save:disabled {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}
+
+.dialog-save:hover {
+  background: #1e293b;
+}
+
+.dialog-save:disabled {
+  opacity: 0.45;
+}
+
+/* ---- Status page ---- */
+:host {
+  --rc-bg: #ffffff;
+  --rc-text: #0f172a;
+  --rc-muted: #64748b;
+  --rc-line: #e2e8f0;
+  --rc-soft: #f8fafc;
+  --rc-strong: #334155;
+}
+
+:host-context(html[data-theme='dark']) {
+  --rc-bg: #0c0e12;
+  --rc-text: #e5e7eb;
+  --rc-muted: #94a3b8;
+  --rc-line: #262b36;
+  --rc-soft: #141820;
+  --rc-strong: #cbd5e1;
+}
+
+.rc-panel {
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid var(--rc-line);
+  border-radius: 10px;
+  background: var(--rc-bg);
+  color: var(--rc-text);
+}
+
+.rc-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rc-label,
+.rc-facts dt {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--rc-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rc-number {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.rc-heading {
+  color: var(--rc-text);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.rc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--rc-line);
+  border-radius: 999px;
+  background: var(--rc-soft);
+  color: var(--rc-text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.rc-status::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f97316;
+  content: '';
+}
+
+.rc-status--done::before {
+  background: #15803d;
+}
+
+.rc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 24px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rc-line);
+}
+
+.rc-facts dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rc-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rc-line);
+  list-style: none;
+}
+
+.rc-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--rc-muted);
+}
+
+.rc-steps strong,
+.rc-steps small {
+  display: block;
+  line-height: 1.4;
+}
+
+.rc-steps strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.rc-steps small {
+  font-size: 12px;
+}
+
+.rc-steps .done strong,
+.rc-steps .current strong {
+  color: var(--rc-text);
+}
+
+.rc-step-no {
+  display: inline-flex;
+  flex: 0 0 26px;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--rc-line);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rc-steps .done .rc-step-no {
+  background: var(--rc-strong);
+  color: var(--rc-bg);
+}
+
+.rc-steps .current .rc-step-no {
+  background: #f97316;
+  color: #fff;
+}
+
+.rc-end-date {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--rc-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rc-final-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rc-line);
+}
+
+.rc-note {
+  margin: 0;
+  color: var(--rc-muted);
+  font-size: 13px;
+}
+
+.rc-note i {
+  margin-right: 6px;
+}
+
+.rc-finalize,
+.rc-finalize:hover,
+.rc-finalize:disabled {
+  padding: 6px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #15803d;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rc-finalize:disabled {
+  opacity: 0.5;
+}
+
+/* ---- Create page ---- */
+.rc-create {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rc-line);
+}
+
+.rc-generate,
+.rc-generate:hover,
+.rc-generate:disabled,
+.rc-reset,
+.rc-reset:hover {
+  padding: 6px 22px;
+  border: 1px solid var(--rc-text);
+  border-radius: 999px;
+  background: var(--rc-text);
+  color: var(--rc-bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rc-generate:disabled {
+  opacity: 0.45;
+}
+
+.rc-reset,
+.rc-reset:hover {
+  border-color: var(--rc-line);
+  background: transparent;
+  color: var(--rc-text);
+}
+
+.rc-reset:hover {
+  background: var(--rc-soft);
+}

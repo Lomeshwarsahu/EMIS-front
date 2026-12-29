@@ -3,23 +3,23 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters">
-      <select aria-label="Type" [(ngModel)]="poType" ><option value="All">All</option><option value="NP">NP</option><option value="CP">CP</option></select>
+      <select aria-label="Type" [(ngModel)]="poType" (ngModelChange)="loadData()" ><option value="All">All</option><option value="NP">NP</option><option value="CP">CP</option></select>
 
-      <label class="date-pill"><span>From</span><input aria-label="From date" type="date" [(ngModel)]="fromDate" name="fromDate" /></label>
-      <label class="date-pill"><span>To</span><input aria-label="To date" type="date" [(ngModel)]="toDate" name="toDate" /></label>
+      <label class="date-pill"><span>From</span><input aria-label="From date" type="date" [(ngModel)]="fromDate" (ngModelChange)="loadData()" name="fromDate" /></label>
+      <label class="date-pill"><span>To</span><input aria-label="To date" type="date" [(ngModel)]="toDate" (ngModelChange)="loadData()" name="toDate" /></label>
 
-      <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
-      <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="!dispatchData.length">Export Excel</button>
+      <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (input)="onSearch($event)" />
+      <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="exporting || !totalCount">{{ exporting ? 'Exporting...' : 'Export Excel' }}</button>
     </div>
 
     <app-supplier-page-skeleton *ngIf="loading" type="table" [rows]="8" [cols]="11" />
 
-    <div class="table-wrap" *ngIf="!loading">
-      <table class="po-grid" mat-table matTableExporter [dataSource]="dataSource" #exporter="matTableExporter" matSort #sort="matSort">
+    <div class="table-wrap" [style.display]="loading ? 'none' : null">
+      <table class="po-grid" mat-table [dataSource]="dataSource" matSort (matSortChange)="loadData()">
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ paginator ? paginator.pageIndex * paginator.pageSize + i + 1 : i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="district">
@@ -96,8 +96,8 @@
       </table>
     </div>
 
-    <div class="card-footer p-0" *ngIf="!loading && dispatchData.length">
-      <mat-paginator #paginator [pageSize]="25" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons aria-label="Select page of equipment tag records"></mat-paginator>
+    <div class="card-footer p-0" *ngIf="totalCount">
+      <mat-paginator [length]="totalCount" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[25, 50, 100, 150]" (page)="onPage($event)" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

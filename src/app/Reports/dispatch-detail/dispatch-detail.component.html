@@ -1,9 +1,10 @@
 <div class="supplier-po-page">
   <h2 class="page-title wide">Dispatch Detail</h2>
 
+  <div class="datagrid">
   <div class="table-toolbar filters">
     <ng-select
-      [(ngModel)]="selectedItem"
+      [(ngModel)]="selectedItem" (ngModelChange)="loadData()"
       name="selectedItem"
       placeholder="Select Item"
       [clearable]="true"
@@ -12,29 +13,28 @@
       <ng-option *ngFor="let i of Itemlist" [value]="i.item_id">{{ i.item_name }}</ng-option>
     </ng-select>
 
-    <select [(ngModel)]="selectedDirectorate" name="selectedDirectorate" (ngModelChange)="onDirectorateChange()" [class.is-placeholder]="!selectedDirectorate">
-      <option [ngValue]="undefined">Select Authority</option>
+    <select [(ngModel)]="selectedDirectorate" name="selectedDirectorate" (ngModelChange)="onDirectorateChange(); loadData()" [class.is-placeholder]="!selectedDirectorate">
+      <option [ngValue]="undefined">All Authorities</option>
       <option *ngFor="let d of Diectoratelist" [ngValue]="d.facility_aut_id">{{ d.facility_aut_name }}</option>
     </select>
 
-    <select [(ngModel)]="selectedUser" name="selectedUser" [class.is-placeholder]="!selectedUser" [disabled]="!Userlist.length">
-      <option [ngValue]="undefined">Select User</option>
+    <select [(ngModel)]="selectedUser" (ngModelChange)="loadData()" name="selectedUser" [class.is-placeholder]="!selectedUser" [disabled]="!Userlist.length">
+      <option [ngValue]="undefined">All Users</option>
       <option *ngFor="let u of Userlist" [ngValue]="u.user_id">{{ u.user_name }}</option>
     </select>
 
-    <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
-    <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="!reportData.length">Export Excel</button>
+    <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (input)="onSearch($event)" />
+    <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="exporting || !totalCount">{{ exporting ? 'Exporting...' : 'Export Excel' }}</button>
   </div>
 
-  <div class="table-container mat-elevation-z2">
     <app-supplier-page-skeleton *ngIf="loading" type="table" [rows]="8" [cols]="parentColumns.length" />
 
-    <div class="table-wrap" *ngIf="!loading">
-      <table class="po-grid" mat-table matTableExporter [dataSource]="dataSource" #exporter="matTableExporter" matSort #sort="matSort" multiTemplateDataRows>
+    <div class="table-wrap" [style.display]="loading ? 'none' : null">
+      <table class="po-grid" mat-table [dataSource]="dataSource" matSort (matSortChange)="loadData()" multiTemplateDataRows>
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="po_id">
@@ -82,16 +82,8 @@
           <td mat-cell *matCellDef="let element">{{ element.po_date || '-' }}</td>
         </ng-container>
 
-        <tr mat-header-row *matHeaderRowDef="parentColumns; sticky: true"></tr>
-        <tr mat-row *matRowDef="let row; columns: parentColumns; let i = index"
-            [class.alt-row]="i % 2 === 1"
-            [class.expanded-row]="expandedElement === row"
-            (click)="toggleDetails(row)"
-            style="cursor:pointer">
-        </tr>
-        <tr mat-row *matRowDef="let row; columns: parentColumns; when: isExpansionDetailRow"
-            class="detail-row">
-          <td class="detail-cell" [attr.colspan]="parentColumns.length">
+        <ng-container matColumnDef="detail">
+          <td mat-cell *matCellDef="let row" class="detail-cell" [attr.colspan]="parentColumns.length">
             <div class="detail-section">
               <h4>Dispatch Batches</h4>
               <table class="batch-grid">
@@ -106,10 +98,10 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngIf="!row.parentData?.dispatchBatches?.length">
+                  <tr *ngIf="!row.dispatchBatches?.length">
                     <td colspan="6">No dispatch batches available.</td>
                   </tr>
-                  <tr *ngFor="let batch of row.parentData?.dispatchBatches || []">
+                  <tr *ngFor="let batch of row.dispatchBatches || []">
                     <td>{{ batch.issue_id || '-' }}</td>
                     <td>{{ batch.tentative_date || '-' }}</td>
                     <td>{{ batch.supply_status || '-' }}</td>
@@ -121,7 +113,16 @@
               </table>
             </div>
           </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="parentColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: parentColumns; let i = dataIndex"
+            [class.alt-row]="i % 2 === 1"
+            [class.expanded-row]="expandedElement === row"
+            (click)="toggleDetails(row)"
+            style="cursor:pointer">
         </tr>
+        <tr mat-row *matRowDef="let row; columns: ['detail']; when: isExpanded" class="detail-row"></tr>
 
         <tr class="mat-row" *matNoDataRow>
           <td class="empty-row" [attr.colspan]="parentColumns.length">No records found.</td>
@@ -129,8 +130,8 @@
       </table>
     </div>
 
-    <div class="card-footer p-0" *ngIf="!loading && reportData.length">
-      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+    <div class="card-footer p-0" *ngIf="totalCount">
+      <mat-paginator [length]="totalCount" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[25, 50, 100, 150]" (page)="onPage($event)" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

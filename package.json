@@ -40,6 +40,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.2",
     "lodash-es": "^4.17.21",
+    "lottie-web": "^5.13.0",
     "mat-table-exporter": "^15.0.0",
     "ng-apexcharts": "^1.10.0",
     "ngx-bootstrap": "^20.0.2",

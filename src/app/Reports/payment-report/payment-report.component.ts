@@ -6,13 +6,15 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatRadioModule } from '@angular/material/radio';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 interface PaymentRow {
   sno: number;
@@ -58,8 +60,10 @@ export class PaymentReportComponent {
   dataSource = new MatTableDataSource<PaymentRow>([]);
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno', 'po_no', 'po_date', 'supplier', 'gross_amount', 'total_deduction',
@@ -72,19 +76,24 @@ export class PaymentReportComponent {
     private cdr: ChangeDetectorRef,
   ) {}
 
+  private request?: Subscription;
+
+  ngOnInit() {
+    this.loadData();
+  }
+
   loadData() {
     this.loading = true;
-    this.api.get(`Reports/payment-report?poType=${this.poType}`).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(`Reports/payment-report?poType=${this.poType}`).subscribe({
       next: (res: any) => {
-        this.paymentData = (res || []).map(
+        this.paymentData = latestFirst(res, 'cheque_date').map(
           (item: PaymentRow, index: number) => ({
             ...item,
             sno: index + 1,
           }),
         );
         this.dataSource.data = this.paymentData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -102,13 +111,10 @@ export class PaymentReportComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'PaymentReport',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'PaymentReport',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

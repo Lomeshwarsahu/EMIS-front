@@ -40,6 +40,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { FacilityReportDTO } from 'src/app/Model/models';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-poreport-gmf',
@@ -77,8 +79,9 @@ Did:any;
 dataSource = new MatTableDataSource<any>([]);
 
   // dataSource!: MatTableDataSource<FacilityReportDTO>;
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  private request?: Subscription;
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
 displayedColumns: string[] = [
   'sno', 'facility_aut_code', 'PO_NO', 'po_date', 'tender_no', 
@@ -98,6 +101,7 @@ displayedColumns: string[] = [
 
   ngOnInit() {
     this.Getyear();
+    this.fetchPurchaseOrderGrid();
   }
 
 
@@ -126,22 +130,21 @@ fetchPurchaseOrderGrid() {
   this.spinner.show();
   
   // Enforcing type convert layer safety checklist
-  const yearId = this.financial_year_id ;
+  const yearId = this.financial_year_id || 0;
   // const yearId = this.selectedFinancialYearId ? this.financial_year_id : 0;
   
   // Query strings route pattern parsing sequence
   const queryUrl = `GMFI/GetPurchaseOrderGridData?financialYearId=${yearId}`;
 
-  this.api.get(queryUrl).subscribe({
+  this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(queryUrl).subscribe({
     next: (res: any) => {
-      this.purchaseOrderData = (res || []).map((item: any, index: number) => ({
+      this.purchaseOrderData = latestFirst(res, 'po_date').map((item: any, index: number) => ({
         ...item,
         sno: index + 1
       }));
       
       this.dataSource.data = this.purchaseOrderData;
-      this.dataSource.paginator = this.paginator;
-      this.dataSource.sort = this.sort;
       
       this.cdr.detectChanges();
       this.spinner.hide();

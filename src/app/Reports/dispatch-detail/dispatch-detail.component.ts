@@ -1,20 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
-import { ChangeDetectorRef, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { ToastrService } from 'ngx-toastr';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
-import { MatSort, MatSortModule } from '@angular/material/sort';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatSortModule } from '@angular/material/sort';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatTableModule } from '@angular/material/table';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ApiService } from 'src/app/service/api.service';
 import { SupplierPageSkeletonComponent } from 'src/app/component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { PagedReport } from '../report-grid';
 
 @Component({
   selector: 'app-dispatch-detail',
@@ -28,7 +26,6 @@ import { SupplierPageSkeletonComponent } from 'src/app/component/Suppliers/suppl
     MatSortModule,
     MatPaginatorModule,
     MatTableModule,
-    MatTableExporterModule,
     CollapseModule,
     NgbCollapseModule,
     SupplierPageSkeletonComponent,
@@ -39,40 +36,30 @@ import { SupplierPageSkeletonComponent } from 'src/app/component/Suppliers/suppl
     './dispatch-detail.component.css'
   ],
 })
-export class DispatchDetailComponent implements OnInit {
+export class DispatchDetailComponent extends PagedReport implements OnInit {
+  protected readonly endpoint = 'Reports/dispatch-detail';
+  protected readonly fileName = 'DispatchDetail';
   Itemlist: any[] = [];
   Diectoratelist: any[] = [];
   Userlist: any[] = [];
   selectedItem: any;
   selectedDirectorate: any;
   selectedUser: any;
-  reportData: any[] = [];
-  dataSource!: MatTableDataSource<any>;
-  loading: boolean = false;
-  expandedElement: any | null = null;
-
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  expandedElement: any = null;
 
   parentColumns: string[] = [
     'sno', 'po_id', 'item_name', 'item_code', 'quantity',
     'consignee', 'location', 'unit_price', 'total_price', 'po_date'
   ];
-  childColumns: string[] = [
-    'issue_id', 'tentative_date', 'supply_status', 'dispatch_date', 'dispatch_no', 'qty'
-  ];
 
-  constructor(
-    private api: ApiService,
-    public toastr: ToastrService,
-    private cdr: ChangeDetectorRef
-  ) {
-    this.dataSource = new MatTableDataSource<any>([]);
+  constructor(private api: ApiService) {
+    super();
   }
 
   ngOnInit() {
     this.GetItems();
     this.GetDiectorate();
+    this.loadData();
   }
 
   GetItems() {
@@ -112,63 +99,26 @@ export class DispatchDetailComponent implements OnInit {
     }
   }
 
-  isExpansionDetailRow = (_index: number, row: any) => row.detailRow === true;
+  isExpanded = (_index: number, row: any) => row === this.expandedElement;
 
   toggleDetails(element: any) {
     this.expandedElement = this.expandedElement === element ? null : element;
-    if (this.expandedElement) {
-      const updatedRows: any[] = [];
-      this.dataSource.data.forEach(r => {
-        updatedRows.push(r);
-        if (r === element) {
-          updatedRows.push({
-            detailRow: true,
-            parentData: element,
-          });
-        }
-      });
-      this.dataSource.data = updatedRows;
-      this.cdr.detectChanges();
-    } else {
-      this.dataSource.data = this.dataSource.data.filter(r => !r.detailRow);
-    }
+    this.dataSource.data = [...this.dataSource.data]; // redraws the rows, so the detail row appears or goes
   }
 
-  loadData() {
-    this.loading = true;
-    const itemId = this.selectedItem || 0;
-    const directorateId = this.selectedDirectorate || 0;
-    const userId = this.selectedUser || 0;
-
-    this.api.get(`Reports/dispatch-detail?itemId=${itemId}&directorateId=${directorateId}&userId=${userId}`)
-      .subscribe({
-        next: (res: any) => {
-          this.reportData = (res || []).map((item: any, index: number) => ({
-            ...item,
-            sno: index + 1,
-          }));
-          this.dataSource.data = this.reportData;
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          this.cdr.detectChanges();
-          this.loading = false;
-        },
-        error: (err: any) => {
-          this.loading = false;
-          this.toastr.error(err.error?.message || 'Error fetching data');
-          console.error('Error fetching data:', err);
-        },
-      });
+  protected filters() {
+    return {
+      itemId: this.selectedItem || 0,
+      directorateId: this.selectedDirectorate || 0,
+      userId: this.selectedUser || 0,
+    };
   }
 
-  exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'DispatchDetail',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+  protected gridColumns() {
+    return this.parentColumns;
+  }
+
+  protected override exportValue(row: any, column: string) {
+    return column === 'po_id' ? row.po_no || row.po_id : row[column];
   }
 }

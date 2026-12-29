@@ -3,10 +3,9 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters">
-      <ng-select [items]="yearlist" bindLabel="year" bindValue="financial_year_id" appendTo="body" [(ngModel)]="financial_year_id" name="financial_year_id" placeholder="Select year" (change)="onSelectedyearlist($event)"> </ng-select>
-      <button type="button" class="show-btn" (click)="fetchPurchaseOrderGrid()">Show Data</button>
+      <ng-select [items]="yearlist" bindLabel="year" bindValue="financial_year_id" appendTo="body" [(ngModel)]="financial_year_id" name="financial_year_id" placeholder="Select year" (change)="onSelectedyearlist($event); fetchPurchaseOrderGrid()"> </ng-select>
       <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (keyup)="applyTextFilter($event)" />
-      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'PODetails', sheet: 'PODetails', Props: { Author: 'cgmsc' }})">Export Excel</button>
+      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'YearWisePurchaseOrders', sheet: 'Data', Props: { Author: 'cgmsc' }})">Export Excel</button>
     </div>
 
     <div class="table-wrap">
@@ -113,6 +112,6 @@
     
 </table>
     </div>
-    <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+    <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
   </div>
 </div>

@@ -6,7 +6,7 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
@@ -15,6 +15,8 @@ import { MatRadioModule } from '@angular/material/radio';
 import { Router } from '@angular/router';
 import { ItemWiseDetailDTO } from 'src/app/Model/models';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-item-wise-detail-pocell',
@@ -47,8 +49,10 @@ export class ItemWiseDetailPOCellComponent {
   dataSource = new MatTableDataSource<ItemWiseDetailDTO>([]);
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno',
@@ -56,18 +60,18 @@ export class ItemWiseDetailPOCellComponent {
     'year',
     'po_no',
     'po_date',
-    'authority',
+    'facility_aut_name',
     'item_code_as_per_tender',
     'item_name',
-    'supplier',
-    'po_qty',
-    'supply_qty',
-    'receipt_qty',
-    'install_qty',
-    'po_type',
-    'balance_to_dispatch',
-    'balance_to_receive',
-    'balance_to_install',
+    'Supplier',
+    'POQTY',
+    'Supplyqty',
+    'receiptQTY',
+    'insqty',
+    'potype',
+    'balanceToDispatch',
+    'BalToReceipt',
+    'BalToInstall',
   ];
 
   constructor(
@@ -79,6 +83,7 @@ export class ItemWiseDetailPOCellComponent {
 
   ngOnInit() {
     this.loadItems();
+    this.loadData();
   }
 
   loadItems() {
@@ -91,23 +96,20 @@ export class ItemWiseDetailPOCellComponent {
     });
   }
 
+  private request?: Subscription;
+
   loadData() {
-    if (!this.selectedItem) {
-      this.toastr.warning('Please select an item.');
-      return;
-    }
     this.loading = true;
-    this.api.get(`Reports/itemwisedetail-pocell?itemId=${this.selectedItem}`).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(`Reports/itemwisedetail-pocell?itemId=${this.selectedItem || 0}`).subscribe({
       next: (res: any) => {
-        this.reportData = (res || []).map(
+        this.reportData = latestFirst(res, 'po_date').map(
           (item: ItemWiseDetailDTO, index: number) => ({
             ...item,
             sno: index + 1,
           }),
         );
         this.dataSource.data = this.reportData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -135,13 +137,10 @@ export class ItemWiseDetailPOCellComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'ItemWiseDetailPOCell',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'ItemWiseDetailPOCell',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

@@ -3,10 +3,9 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters">
-      <ng-select placeholder="Financial Year" aria-label="Financial Year" [(ngModel)]="yearId" [items]="financialYears" bindValue="financial_year_id" bindLabel="year" class="filter-select"></ng-select>
+      <ng-select placeholder="Financial Year" aria-label="Financial Year" [(ngModel)]="yearId" (ngModelChange)="loadData()" [items]="financialYears" bindValue="financial_year_id" bindLabel="year" class="filter-select"></ng-select>
       <label class="date-pill field-pill"><span>Status</span><select aria-label="Status" [(ngModel)]="statusId" (change)="loadData()"><option *ngFor="let opt of statusOptions" [ngValue]="opt.value">{{ opt.label }}</option></select></label>
       <input placeholder="Search" aria-label="Search" type="text" [(ngModel)]="searchText" (input)="applyTextFilter($event)" class="filter-search" />
-      <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
       <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="!tenderData.length">Export Excel</button>
     </div>
 
@@ -17,7 +16,7 @@
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="tender_no">
@@ -30,9 +29,9 @@
           <td mat-cell *matCellDef="let element">{{ element.tender_date || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="no_of_items">
+        <ng-container matColumnDef="total_items">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">No of Items</th>
-          <td mat-cell *matCellDef="let element" class="text-center">{{ element.no_of_items ?? '-' }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.total_items ?? '-' }}</td>
         </ng-container>
 
         <ng-container matColumnDef="cover_a_entry">
@@ -55,10 +54,10 @@
           <td mat-cell *matCellDef="let element">{{ element.cover_c || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="tender_status">
+        <ng-container matColumnDef="finalstatus">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
           <td mat-cell *matCellDef="let element">
-            <span [class]="'status-badge ' + getStatusClass(element.tender_status)">{{ element.tender_status || '-' }}</span>
+            <span [class]="'status-badge ' + getStatusClass(element.finalstatus)">{{ element.finalstatus || '-' }}</span>
           </td>
         </ng-container>
 
@@ -97,7 +96,7 @@
     </div>
 
     <div class="card-footer p-0" *ngIf="!loading && tenderData.length">
-      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

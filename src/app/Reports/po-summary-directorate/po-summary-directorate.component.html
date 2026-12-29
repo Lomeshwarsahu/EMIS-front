@@ -3,17 +3,16 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters--compact">
-      <select [(ngModel)]="selectedYear" name="selectedYear" [class.is-placeholder]="!selectedYear">
-        <option [ngValue]="undefined">Select Financial Year</option>
+      <select [(ngModel)]="selectedYear" (ngModelChange)="loadData()" name="selectedYear" [class.is-placeholder]="!selectedYear">
+        <option [ngValue]="undefined">All Financial Years</option>
         <option *ngFor="let y of Yearlist" [ngValue]="y.financial_year_id || y.value">{{ y.year || y.text }}</option>
       </select>
 
-      <select [(ngModel)]="selectedDirectorate" name="selectedDirectorate" [class.is-placeholder]="!selectedDirectorate">
-        <option [ngValue]="undefined">Select Directorate</option>
+      <select [(ngModel)]="selectedDirectorate" (ngModelChange)="loadData()" name="selectedDirectorate" [class.is-placeholder]="!selectedDirectorate">
+        <option [ngValue]="undefined">All Directorates</option>
         <option *ngFor="let d of Diectoratelist" [ngValue]="d.facility_aut_id">{{ d.facility_aut_name }}</option>
       </select>
 
-      <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
       <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="!summaryData.length">Export Excel</button>
     </div>
 
@@ -24,7 +23,7 @@
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="Code">
@@ -74,7 +73,7 @@
     </div>
 
     <div class="card-footer p-0" *ngIf="!loading && summaryData.length">
-      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

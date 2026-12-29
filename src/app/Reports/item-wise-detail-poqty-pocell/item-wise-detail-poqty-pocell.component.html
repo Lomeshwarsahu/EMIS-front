@@ -16,7 +16,7 @@
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="tender_no">
@@ -34,7 +34,7 @@
           <td mat-cell *matCellDef="let element">{{ element.po_date || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="authority">
+        <ng-container matColumnDef="facility_aut_name">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Authority</th>
           <td mat-cell *matCellDef="let element">{{ element.facility_aut_name || '-' }}</td>
         </ng-container>
@@ -49,57 +49,57 @@
           <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.item_name || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="supplier">
+        <ng-container matColumnDef="Supplier">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Supplier</th>
           <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.Supplier || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="district">
+        <ng-container matColumnDef="DBStart_Name_En">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>District</th>
           <td mat-cell *matCellDef="let element">{{ element.DBStart_Name_En || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="consignee">
+        <ng-container matColumnDef="location_name">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Consignee</th>
           <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.location_name || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="po_qty">
+        <ng-container matColumnDef="POQTY">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">PO Qty</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.POQTY ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="supply_qty">
+        <ng-container matColumnDef="Supplyqty">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Supply Qty</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.Supplyqty ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="receipt_qty">
+        <ng-container matColumnDef="receiptQTY">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Receipt Qty</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.receiptQTY ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="install_qty">
+        <ng-container matColumnDef="insqty">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Install Qty</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.insqty ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="po_type">
+        <ng-container matColumnDef="potype">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>PO Type</th>
           <td mat-cell *matCellDef="let element">{{ element.potype || '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="balance_to_dispatch">
+        <ng-container matColumnDef="balanceToDispatch">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Balance To Dispatch</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.balanceToDispatch ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="balance_to_receive">
+        <ng-container matColumnDef="BalToReceipt">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Balance To Receive</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.BalToReceipt ?? '-' }}</td>
         </ng-container>
 
-        <ng-container matColumnDef="balance_to_install">
+        <ng-container matColumnDef="BalToInstall">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Balance To Install</th>
           <td mat-cell *matCellDef="let element" class="text-center">{{ element.BalToInstall ?? '-' }}</td>
         </ng-container>
@@ -114,7 +114,7 @@
     </div>
 
     <div class="card-footer p-0" *ngIf="!loading && reportData.length">
-      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

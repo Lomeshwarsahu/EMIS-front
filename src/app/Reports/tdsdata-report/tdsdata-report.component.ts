@@ -32,6 +32,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ChequePaymentSummaryDTO } from 'src/app/Model/models';
 import { DateInputDirective } from '../../directives/date-input.directive';
+import { Subscription } from 'rxjs';
+import { connectSort, dateRange, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-tdsdata-report',
@@ -63,8 +65,9 @@ export class TDSdataReportComponent {
 
   dispatchData: ChequePaymentSummaryDTO[] = [];
   dataSource = new MatTableDataSource<any>([]);
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  private request?: Subscription;
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
   displayedColumns: string[] = [
     'sno',
     'PaidMonth',
@@ -104,7 +107,10 @@ export class TDSdataReportComponent {
     this.dataSource = new MatTableDataSource<any>([]);
   }
 
-  ngOnInit() {}
+  ngOnInit() {
+    this.GetTenderSupplierData();
+  }
+
   formatDate(date: any) {
     if (!date) return '';
 
@@ -130,24 +136,21 @@ export class TDSdataReportComponent {
       //   params.toDate = this.formatDate(this.Todt);
       // }
 
-      const cleanStartDate = this.Fromdt.trim(); // Output will be: 2025-06-16
-      const cleanEndDate = this.Todt.trim(); // Output will be: 2026-06-16
+      const { fromDate, toDate } = dateRange(this.Fromdt, this.Todt);
 // https://localhost:7036/api/GMFI/GetPaymentStatusGrid?fromDate=2025-07-31&toDate=2026-06-16
       // 3. Dynamic API Query string path composition
-      const endpointUrl = `GMFI/GetPaymentStatusGrid?fromDate=${cleanStartDate}&toDate=${cleanEndDate}`;
+      const endpointUrl = `GMFI/GetPaymentStatusGrid?fromDate=${fromDate}&toDate=${toDate}`;
 
       // const queryUrl = `SupplierDispatch/GetSupplierDispatchReport?poType=${this.selectedPoType}&startDate=${this.startDateVal}&endDate=${this.endDateVal}`;
       // this.api.get('GMFI/GetSupplierDispatchReport?', { params }).subscribe(
-      this.api.get(endpointUrl).subscribe(
+      this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(endpointUrl).subscribe(
         (res: any) => {
-          this.dispatchData = res.map((item: any, index: number) => ({
+          this.dispatchData = latestFirst(res, 'ChequeDt').map((item: any, index: number) => ({
             ...item,
             sno: index + 1,
           }));
-          console.log('fech data=', this.dispatchData);
           this.dataSource.data = this.dispatchData;
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
 
           this.cdr.detectChanges();
           this.spinner.hide();
@@ -175,7 +178,7 @@ export class TDSdataReportComponent {
   //     };
   //     this.api.get('Contract/FinanceRep/PaymentUnionReport?', { params }).subscribe(
   //       (res: any) => {
-  //         this.dispatchData = res.map(
+  //         this.dispatchData = latestFirst(res, 'ChequeDt').map(
   //           (item: PaymentPOWiseDTO, index: number) => ({
   //             ...item,
   //             sno: index + 1,

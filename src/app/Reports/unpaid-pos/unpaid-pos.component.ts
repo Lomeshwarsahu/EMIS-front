@@ -42,6 +42,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {DistrictWiseDetailDTO, IndentConsolidationReportDto} from 'src/app/Model/models';
 import { ActivatedRoute } from '@angular/router';
 import { DateInputDirective } from '../../directives/date-input.directive';
+import { Subscription } from 'rxjs';
+import { connectSort, dateRange, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-unpaid-pos',
@@ -68,8 +70,8 @@ import { DateInputDirective } from '../../directives/date-input.directive';
 })
 export class UnpaidPOSComponent {
 
-Yearlist: any = {};
-Diectoratelist: any = {};
+Yearlist: any = [];
+Diectoratelist: any = [];
 selecteditem:any;
 yearid:any;
 BudgetList:any;
@@ -81,8 +83,9 @@ Districtsid:any;
 Diectorateid:any;
     dispatchData: IndentConsolidationReportDto[] = [];
   dataSource!: MatTableDataSource<IndentConsolidationReportDto>;
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  private request?: Subscription;
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 displayedColumns: string[] = [
   'sno', 'po_no', 'podate', 'POQTY', 
   'facility_aut_name', 'Supplier', 'item_code_as_per_tender', 
@@ -108,8 +111,7 @@ ngOnInit() {
     this.GetDiectorate();
     this.GetDistricts();
      this.GetBudgetDropdownList();
-
-
+  this.Getitemwisedetail();
 }
 
 // https://localhost:7036/api/GenerateNasti/Getyear
@@ -185,33 +187,23 @@ let  directorateId =5 ;
 
 
 Getitemwisedetail() {
-  if (!this.selecteditem || this.selecteditem <= 0) {
-    this.toastr.warning('Please select a valid Financial Year from selection panel dropdown.');
-    return;
-  }
-
-  const finalFromDate = this.fromdate ? this.fromdate : '';
-  const finalToDate = this.todate ? this.todate : '';
+  // One blank date box means no limit on that side.
+  const range = this.fromdate || this.todate ? dateRange(this.fromdate, this.todate) : { fromDate: '', toDate: '' };
 
   this.spinner.show();
   
-  const queryApiUrl = `GMFI/GetUnpaidPoGridData?financialYearId=${this.selecteditem}&fromDate=${finalFromDate}&toDate=${finalToDate}`;
-  
-  console.log("Request URL Stream Trace:", queryApiUrl);
+  const queryApiUrl = `GMFI/GetUnpaidPoGridData?financialYearId=${this.selecteditem || 0}&fromDate=${range.fromDate}&toDate=${range.toDate}`;
 
   try {
-    this.api.get(queryApiUrl).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(queryApiUrl).subscribe({
       next: (res: any) => {
-        this.dispatchData = (res || []).map((item: any, index: number) => ({
+        this.dispatchData = latestFirst(res, 'podate').map((item: any, index: number) => ({
           ...item,
           sno: index + 1,
         }));
         
-        console.log('Data aggregated successfully:', this.dispatchData);
-        
         this.dataSource.data = this.dispatchData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         
         this.cdr.detectChanges();
         this.spinner.hide();
@@ -233,19 +225,13 @@ Getitemwisedetail() {
   }
 
 onSelectedItem(years: any) {
-  this.yearid=years.financial_year_id;
-  console.log(years.financial_year_id);
-  console.log(years.year);
+  this.yearid=years?.financial_year_id;
 }
 onSelectedDiectorate(Diectorate: any) {
-  this.Diectorateid=Diectorate.facility_aut_id;
-  console.log(Diectorate.financial_year_id);
-  console.log(Diectorate.year);
+  this.Diectorateid=Diectorate?.facility_aut_id;
 }
 onSelectedDistricts(Districts: any) {
-  this.Districtsid=Districts.DP_DistrictID;
-  console.log(Districts.financial_year_id);
-  console.log(Districts.year);
+  this.Districtsid=Districts?.DP_DistrictID;
 }
 
  GetitemFulldetail(IndentConsolidationId:any) {

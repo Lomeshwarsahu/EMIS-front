@@ -5,7 +5,7 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
@@ -17,6 +17,8 @@ import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort } from '../report-grid';
 
 @Component({
   selector: 'app-indent-po-tender-status-drilldown',
@@ -56,8 +58,10 @@ export class IndentPoTenderStatusDrilldownComponent {
   dataSource = new MatTableDataSource<IndentPoTenderStatusDrillDownDTO>([]);
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno', 'item_code_as_per_tender', 'item_name', 'location_name',
@@ -83,17 +87,18 @@ export class IndentPoTenderStatusDrilldownComponent {
     });
   }
 
+  private request?: Subscription;
+
   loadData() {
     if (!this.indentId) return;
     this.loading = true;
-    this.api.get(`Reports/indentpotenderstatussummarydrilldown?userId=${this.userId}&flag=${this.flag}&yearId=${this.yearId}&indentId=${this.indentId}`).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(`Reports/indentpotenderstatussummarydrilldown?userId=${this.userId}&flag=${this.flag}&yearId=${this.yearId}&indentId=${this.indentId}`).subscribe({
       next: (res: any) => {
         this.data = (res || []).map((item: IndentPoTenderStatusDrillDownDTO, i: number) => ({
           ...item, sno: i + 1,
         }));
         this.dataSource.data = this.data;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         if (this.data.length > 0) {
           this.headerUserName = this.data[0].user_name || '';
           this.headerIndentNo = this.data[0].description || '';
@@ -120,9 +125,6 @@ export class IndentPoTenderStatusDrilldownComponent {
   }
 
   exportToExcel() {
-    const exporter = document.querySelector('matTableExporter') as any;
-    if (exporter?.exportTable) {
-      exporter.exportTable('xlsx', { fileName: 'IndentPOStatusDrillDown', sheet: 'Details' });
-    }
+    this.exporter?.exportTable('xlsx', { fileName: 'IndentPOStatusDrillDown', sheet: 'Details' });
   }
 }

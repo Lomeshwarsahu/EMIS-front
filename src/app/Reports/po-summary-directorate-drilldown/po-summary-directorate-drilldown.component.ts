@@ -4,13 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { ApiService } from 'src/app/service/api.service';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { IndentDetailsDTO } from 'src/app/Model/models';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 export interface PoSummaryDirectorateDrilldownDTO extends IndentDetailsDTO {
   DistrictName?: string;
@@ -44,8 +46,10 @@ export class PoSummaryDirectorateDrilldownComponent {
   dataSource!: MatTableDataSource<PoSummaryDirectorateDrilldownDTO>;
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
     'sno', 'LocationName', 'DistrictName', 'Code', 'ItemName', 'OutwardNo', 'PoDate',
@@ -72,18 +76,21 @@ export class PoSummaryDirectorateDrilldownComponent {
     });
   }
 
+  private request?: Subscription;
+
   loadData() {
-    if (!this.finYrId || !this.directorateId) return;
     this.loading = true;
 
-    let url = `Reports/po-summary-detail?finYrId=${this.finYrId}&directorateId=${this.directorateId}`;
+    let url = `Reports/po-summary-detail?finYrId=${this.finYrId || 0}&directorateId=${this.directorateId || 0}`;
     if (!this.showAllItems && this.itemCode) {
       url += `&itemCode=${this.itemCode}`;
     }
 
-    this.api.get(url).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+
+    this.request = this.api.get(url).subscribe({
       next: (res: any) => {
-        this.drillData = (res || []).map((item: any, index: number) => ({
+        this.drillData = latestFirst(res, 'po_date').map((item: any, index: number) => ({
           sno: index + 1,
           LocationName: item.LocationName ?? item.locationName ?? item.location_name ?? '',
           Code: item.Code ?? item.code ?? item.CODE ?? '',
@@ -101,8 +108,6 @@ export class PoSummaryDirectorateDrilldownComponent {
           Status: item.Status ?? item.status ?? item.STATUS ?? '',
         }));
         this.dataSource.data = this.drillData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -123,13 +128,10 @@ export class PoSummaryDirectorateDrilldownComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'POSummaryDirectorateDrilldown',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'POSummaryDirectorateDrilldown',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

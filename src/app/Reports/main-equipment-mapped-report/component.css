@@ -5,6 +5,10 @@
 
 .dme-stock-page {
   padding: 16px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .note-bar {
@@ -24,6 +28,8 @@
 }
 
 .datagrid {
+  flex: 1 1 0;
+  min-height: 0; /* the table scrolls inside the page, so the paginator stays reachable */
   background: #fff;
   border: 1px solid var(--border-color, #dde3ea);
   border-radius: 8px;

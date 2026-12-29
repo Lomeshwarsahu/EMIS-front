@@ -1,7 +1,8 @@
-<div class="it-page" style="--page-accent:#f97316">
-  <h2 class="page-title">Consignee Wise - Quantity Balance Status (Dispatch / Received / Install)</h2>
+<div class="supplier-po-page">
+  <h2 class="page-title wide">Consignee Wise - Quantity Balance Status (Dispatch / Received / Install)</h2>
 
-  <div class="filters--compact">
+  <div class="datagrid">
+  <div class="table-toolbar filters">
     <div class="radio-group">
       <label>
         <input type="radio" name="balanceType" [(ngModel)]="balanceType" value="D" (change)="loadData()" />
@@ -24,7 +25,6 @@
     <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="!reportData.length">Export Excel</button>
   </div>
 
-  <div class="table-container mat-elevation-z2">
     <app-supplier-page-skeleton *ngIf="loading" type="table" [rows]="8" [cols]="displayedColumns.length" />
 
     <div class="table-wrap" *ngIf="!loading">
@@ -32,7 +32,7 @@
 
         <ng-container matColumnDef="sno">
           <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-          <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
         </ng-container>
 
         <ng-container matColumnDef="district">
@@ -105,7 +105,7 @@
     </div>
 
     <div class="card-footer p-0" *ngIf="!loading && reportData.length">
-      <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+      <mat-paginator #paginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

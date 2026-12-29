@@ -1,20 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
-import { ChangeDetectorRef, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { ToastrService } from 'ngx-toastr';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
-import { MatSort, MatSortModule } from '@angular/material/sort';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatSortModule } from '@angular/material/sort';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatTableModule } from '@angular/material/table';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ApiService } from 'src/app/service/api.service';
 import { SupplierPageSkeletonComponent } from 'src/app/component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { PagedReport } from '../report-grid';
 
 @Component({
   selector: 'app-report-indent-po-details',
@@ -28,7 +26,6 @@ import { SupplierPageSkeletonComponent } from 'src/app/component/Suppliers/suppl
     MatSortModule,
     MatPaginatorModule,
     MatTableModule,
-    MatTableExporterModule,
     CollapseModule,
     NgbCollapseModule,
     SupplierPageSkeletonComponent,
@@ -39,7 +36,9 @@ import { SupplierPageSkeletonComponent } from 'src/app/component/Suppliers/suppl
     './report-indent-po-details.component.css'
   ],
 })
-export class ReportIndentPoDetailsComponent implements OnInit {
+export class ReportIndentPoDetailsComponent extends PagedReport implements OnInit {
+  protected readonly endpoint = 'Reports/report-indent-po-details';
+  protected readonly fileName = 'ReportIndentPODetails';
   Yearlist: any[] = [];
   Itemlist: any[] = [];
   Diectoratelist: any[] = [];
@@ -48,31 +47,22 @@ export class ReportIndentPoDetailsComponent implements OnInit {
   selectedItem: any;
   selectedDirectorate: any;
   selectedUser: any;
-  reportData: any[] = [];
-  dataSource!: MatTableDataSource<any>;
-  loading: boolean = false;
-
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
 
   displayedColumns: string[] = [
     'sno', 'user_name', 'location', 'item_code', 'item_name',
     'indent_date', 'indent_year', 'tender_no', 'supplier_name',
-    'po_no', 'po_date', 'po_year', 'qty', 'rate', 'total'
+    'po_no', 'po_date', 'po_year', 'po_qty', 'rate', 'total'
   ];
 
-  constructor(
-    private api: ApiService,
-    public toastr: ToastrService,
-    private cdr: ChangeDetectorRef
-  ) {
-    this.dataSource = new MatTableDataSource<any>([]);
+  constructor(private api: ApiService) {
+    super();
   }
 
   ngOnInit() {
     this.GetYearsList();
     this.GetItems();
     this.GetDiectorate();
+    this.loadData();
   }
 
   GetYearsList() {
@@ -123,41 +113,16 @@ export class ReportIndentPoDetailsComponent implements OnInit {
     }
   }
 
-  loadData() {
-    this.loading = true;
-    const financialYearId = this.selectedYear || 0;
-    const directorateId = this.selectedDirectorate || 0;
-    const itemCode = this.selectedItem || '';
-
-    this.api.get(`Reports/report-indent-po-details?financialYearId=${financialYearId}&directorateId=${directorateId}&itemCode=${itemCode}`)
-      .subscribe({
-        next: (res: any) => {
-          this.reportData = (res || []).map((item: any, index: number) => ({
-            ...item,
-            sno: index + 1,
-          }));
-          this.dataSource.data = this.reportData;
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          this.cdr.detectChanges();
-          this.loading = false;
-        },
-        error: (err: any) => {
-          this.loading = false;
-          this.toastr.error(err.error?.message || 'Error fetching data');
-          console.error('Error fetching data:', err);
-        },
-      });
+  protected filters() {
+    return {
+      financialYearId: this.selectedYear || 0,
+      directorateId: this.selectedDirectorate || 0,
+      itemId: this.selectedItem || 0,
+      userId: this.selectedUser || 0,
+    };
   }
 
-  exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'ReportIndentPODetails',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+  protected gridColumns() {
+    return this.displayedColumns;
   }
 }

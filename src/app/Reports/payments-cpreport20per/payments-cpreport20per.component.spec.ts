@@ -1,4 +1,10 @@
+import { DatePipe } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
+import { ToastrModule } from 'ngx-toastr';
 
 import { PaymentsCPReport20perComponent } from './payments-cpreport20per.component';
 
@@ -8,7 +14,8 @@ describe('PaymentsCPReport20perComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PaymentsCPReport20perComponent]
+      imports: [PaymentsCPReport20perComponent, ToastrModule.forRoot()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), provideNoopAnimations(), DatePipe]
     })
     .compileComponents();
 

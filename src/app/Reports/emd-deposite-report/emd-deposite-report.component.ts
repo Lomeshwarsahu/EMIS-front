@@ -6,7 +6,7 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
@@ -14,6 +14,8 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-emd-deposite-report',
@@ -49,12 +51,14 @@ export class EmdDepositeReportComponent {
   dataSource!: MatTableDataSource<any>;
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
-    'sno', 'id', 'supplierName', 'tenderNo', 'emdAmount',
-    'emdType', 'documentNo', 'depositDate', 'entryDate'
+    'sno', 'id', 'name', 'TenderNo', 'EMDAmt',
+    'EMDType', 'EMDDocumentNo', 'EMDDepositeDt', 'EntryDate'
   ];
 
   constructor(
@@ -67,6 +71,7 @@ export class EmdDepositeReportComponent {
 
   ngOnInit() {
     this.loadSuppliers();
+    this.loadData();
   }
 
   loadSuppliers() {
@@ -94,21 +99,23 @@ export class EmdDepositeReportComponent {
     });
   }
 
+  private request?: Subscription;
+
   loadData() {
     this.loading = true;
     const supplierId = this.selectedSupplierId || 0;
     const tenderId = this.selectedTenderId || 0;
     const apiUrl = `Reports/emd-deposite-report?supplierId=${supplierId}&tenderId=${tenderId}`;
 
-    this.api.get(apiUrl).subscribe({
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+
+    this.request = this.api.get(apiUrl).subscribe({
       next: (res: any) => {
-        this.dispatchData = (res || []).map((item: any, index: number) => ({
+        this.dispatchData = latestFirst(res, 'EMDDepositeDt').map((item: any, index: number) => ({
           ...item,
           sno: index + 1,
         }));
         this.dataSource.data = this.dispatchData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -126,13 +133,10 @@ export class EmdDepositeReportComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'EMDDepositReport',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'EMDDepositReport',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

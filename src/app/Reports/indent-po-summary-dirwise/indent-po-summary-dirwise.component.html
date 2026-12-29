@@ -3,27 +3,26 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters--compact">
-      <select [(ngModel)]="selectedYear" name="selectedYear" [class.is-placeholder]="!selectedYear">
-        <option [ngValue]="undefined">Select Financial Year</option>
+      <select [(ngModel)]="selectedYear" (ngModelChange)="loadData()" name="selectedYear" [class.is-placeholder]="!selectedYear">
+        <option [ngValue]="undefined">All Financial Years</option>
         <option *ngFor="let y of Yearlist" [ngValue]="y.financial_year_id || y.value">{{ y.year || y.text }}</option>
       </select>
 
-      <select [(ngModel)]="selectedDirectorate" name="selectedDirectorate" (change)="onDirectorateChange()" [class.is-placeholder]="!selectedDirectorate">
-        <option [ngValue]="undefined">Select Directorate / HOD</option>
+      <select [(ngModel)]="selectedDirectorate" name="selectedDirectorate"  [class.is-placeholder]="!selectedDirectorate">
+        <option [ngValue]="undefined">All Directorate / HOD</option>
         <option *ngFor="let d of Diectoratelist" [ngValue]="d.facility_aut_id">{{ d.facility_aut_name }}</option>
       </select>
 
-      <button type="button" class="show-btn" (click)="loadData()">Show Data</button>
     </div>
 
     <app-supplier-page-skeleton *ngIf="loading" type="table" [rows]="8" [cols]="displayedColumns.length" />
 
     <ng-container *ngIf="!loading">
       <!-- DME Section -->
-      <div class="section-block" id="dmeTable">
+      <div class="section-block" id="dmeTable" *ngIf="!selectedDirectorate || selectedDirectorate === 12">
         <div class="section-header">
           <h3>DME Data</h3>
-          <button type="button" class="export-btn" (click)="exportToExcel('dme')" [disabled]="!dmeData.length">Export Excel</button>
+          <button type="button" class="export-btn" (click)="exportToExcel(dmeExporter, 'dme')" [disabled]="!dmeData.length">Export Excel</button>
         </div>
 
         <div class="table-wrap">
@@ -31,12 +30,7 @@
 
             <ng-container matColumnDef="sno">
               <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-              <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
-            </ng-container>
-
-            <ng-container matColumnDef="district_med_coll_hosp">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>District / Med Coll / Hosp</th>
-              <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.Indent_Letter_no || '-' }}</td>
+              <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ element.sno }}</td>
             </ng-container>
 
             <ng-container matColumnDef="indent_year">
@@ -44,12 +38,12 @@
               <td mat-cell *matCellDef="let element">{{ element.indent_year || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="indent_letter_no">
+            <ng-container matColumnDef="Indent_Letter_no">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Indent Letter No</th>
               <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.Indent_Letter_no || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="indent_date">
+            <ng-container matColumnDef="IndentDT">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Indent Date</th>
               <td mat-cell *matCellDef="let element">{{ element.IndentDT || '-' }}</td>
             </ng-container>
@@ -59,32 +53,32 @@
               <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.po_no || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="po_date">
+            <ng-container matColumnDef="podate">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>PO Date</th>
               <td mat-cell *matCellDef="let element">{{ element.podate || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="eqp_code">
+            <ng-container matColumnDef="item_code_as_per_tender">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Eqp Code</th>
               <td mat-cell *matCellDef="let element">{{ element.item_code_as_per_tender || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="eqp_name">
+            <ng-container matColumnDef="item_name">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Eqp Name</th>
               <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.item_name || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="eqp_type">
+            <ng-container matColumnDef="eqtype">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Eqp Type</th>
               <td mat-cell *matCellDef="let element">{{ element.eqtype || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="indent_qty">
+            <ng-container matColumnDef="Indent_Qty">
               <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Indent Qty</th>
               <td mat-cell *matCellDef="let element" class="text-center">{{ element.Indent_Qty ?? '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="po_qty">
+            <ng-container matColumnDef="poqty">
               <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">PO Qty</th>
               <td mat-cell *matCellDef="let element" class="text-center">{{ element.poqty ?? '-' }}</td>
             </ng-container>
@@ -104,15 +98,15 @@
         </div>
 
         <div class="card-footer p-0" *ngIf="dmeData.length">
-          <mat-paginator #dmePaginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+          <mat-paginator #dmePaginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
         </div>
       </div>
 
       <!-- DHS Section -->
-      <div class="section-block" id="dhsTable">
+      <div class="section-block" id="dhsTable" *ngIf="!selectedDirectorate || selectedDirectorate === 5">
         <div class="section-header">
           <h3>DHS Data</h3>
-          <button type="button" class="export-btn" (click)="exportToExcel('dhs')" [disabled]="!dhsData.length">Export Excel</button>
+          <button type="button" class="export-btn" (click)="exportToExcel(dhsExporter, 'dhs')" [disabled]="!dhsData.length">Export Excel</button>
         </div>
 
         <div class="table-wrap">
@@ -120,12 +114,7 @@
 
             <ng-container matColumnDef="sno">
               <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
-              <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ i + 1 }}</td>
-            </ng-container>
-
-            <ng-container matColumnDef="district_med_coll_hosp">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>District / Med Coll / Hosp</th>
-              <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.Indent_Letter_no || '-' }}</td>
+              <td mat-cell *matCellDef="let element; let i = index" class="text-center">{{ element.sno }}</td>
             </ng-container>
 
             <ng-container matColumnDef="indent_year">
@@ -133,12 +122,12 @@
               <td mat-cell *matCellDef="let element">{{ element.indent_year || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="indent_letter_no">
+            <ng-container matColumnDef="Indent_Letter_no">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Indent Letter No</th>
               <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.Indent_Letter_no || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="indent_date">
+            <ng-container matColumnDef="IndentDT">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Indent Date</th>
               <td mat-cell *matCellDef="let element">{{ element.IndentDT || '-' }}</td>
             </ng-container>
@@ -148,32 +137,32 @@
               <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.po_no || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="po_date">
+            <ng-container matColumnDef="podate">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>PO Date</th>
               <td mat-cell *matCellDef="let element">{{ element.podate || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="eqp_code">
+            <ng-container matColumnDef="item_code_as_per_tender">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Eqp Code</th>
               <td mat-cell *matCellDef="let element">{{ element.item_code_as_per_tender || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="eqp_name">
+            <ng-container matColumnDef="item_name">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Eqp Name</th>
               <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.item_name || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="eqp_type">
+            <ng-container matColumnDef="eqtype">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>Eqp Type</th>
               <td mat-cell *matCellDef="let element">{{ element.eqtype || '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="indent_qty">
+            <ng-container matColumnDef="Indent_Qty">
               <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Indent Qty</th>
               <td mat-cell *matCellDef="let element" class="text-center">{{ element.Indent_Qty ?? '-' }}</td>
             </ng-container>
 
-            <ng-container matColumnDef="po_qty">
+            <ng-container matColumnDef="poqty">
               <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">PO Qty</th>
               <td mat-cell *matCellDef="let element" class="text-center">{{ element.poqty ?? '-' }}</td>
             </ng-container>
@@ -193,7 +182,7 @@
         </div>
 
         <div class="card-footer p-0" *ngIf="dhsData.length">
-          <mat-paginator #dhsPaginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+          <mat-paginator #dhsPaginator [pageSize]="50" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
         </div>
       </div>
     </ng-container>

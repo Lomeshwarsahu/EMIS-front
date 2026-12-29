@@ -43,6 +43,8 @@
   import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
   import { ChequePaymentSummaryDTO } from 'src/app/Model/models';
   import { DateInputDirective } from '../../directives/date-input.directive';
+import { Subscription } from 'rxjs';
+import { connectSort, dateRange, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-payments-cpreport20per',
@@ -71,13 +73,14 @@ export class PaymentsCPReport20perComponent {
 
         Fromdt: any;
         Todt: any;
-        poType: any; //1;
+        poType = 'All';
   taxReleaseData: any[] = [];
    
     // dispatchData: ChequePaymentSummaryDTO[] = [];
     dataSource!: MatTableDataSource<ChequePaymentSummaryDTO>;
-    @ViewChild('paginator') paginator!: MatPaginator;
-    @ViewChild('sort') sort!: MatSort;
+  private request?: Subscription;
+    @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+    @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
     displayedColumns: string[] = [
       'sno',
       'Name',
@@ -107,7 +110,7 @@ export class PaymentsCPReport20perComponent {
     }
   
     ngOnInit() {
-  
+      this.loadTaxReleaseGrid();
     }
   formatDate(date: any) {
     if (!date) return '';
@@ -169,25 +172,18 @@ export class PaymentsCPReport20perComponent {
 
 // Method to fetch data
 loadTaxReleaseGrid() {
-  if (!this.Fromdt || !this.Todt) {
-    this.toastr.warning('Please select Date ranges properly.');
-    return;
-  }
-
   this.spinner.show();
   
   // Format dates strictly for URL string
-  const start = this.Fromdt.trim();
-  const end = this.Todt.trim();
+  const { fromDate, toDate } = dateRange(this.Fromdt, this.Todt);
 
-  const apiUrl = `GMFI/GetTaxReleaseGrid?poType=${this.poType}&fromDate=${start}&toDate=${end}`;
+  const apiUrl = `GMFI/GetTaxReleaseGrid?poType=${this.poType}&fromDate=${fromDate}&toDate=${toDate}`;
 
-  this.api.get(apiUrl).subscribe({
+  this.request?.unsubscribe(); // a newer filter replaces the running request
+    this.request = this.api.get(apiUrl).subscribe({
     next: (res: any) => {
-      this.taxReleaseData = res || [];
+      this.taxReleaseData = latestFirst(res, 'PaidOn').map((item: any, index: number) => ({ ...item, sno: index + 1 }));
       this.dataSource.data = this.taxReleaseData;
-      this.dataSource.paginator = this.paginator;
-      this.dataSource.sort = this.sort;
       
       this.cdr.detectChanges();
       this.spinner.hide();

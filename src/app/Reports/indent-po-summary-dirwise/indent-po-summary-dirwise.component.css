@@ -16,3 +16,17 @@
 :host-context(html[data-theme='dark']) .section-header h3 {
   color: #e2e8f0;
 }
+
+/* Two tables on one page: each scrolls inside its own box, and the page scrolls to reach the second. */
+.supplier-po-page {
+  overflow-y: auto;
+}
+.supplier-po-page > .datagrid {
+  flex: none;
+  height: auto;
+  overflow: visible;
+}
+.section-block .table-wrap {
+  max-height: 55vh;
+  overflow: auto;
+}

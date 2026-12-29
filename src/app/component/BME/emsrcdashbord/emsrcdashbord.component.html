@@ -7,6 +7,7 @@
       <ng-select [items]="Tenderlist" appendTo="body" bindLabel="Tenderno" bindValue="Tenderid" (change)="GetSuppliersByTenderId($event)" placeholder="Tender" aria-label="Tender"></ng-select>
       <ng-select [items]="Supplierrlist" appendTo="body" bindLabel="sName" (change)="OnselectSupplierrlist($event)" bindValue="sId" placeholder="Supplier" aria-label="Supplier"></ng-select>
       <ng-select [items]="status" appendTo="body" bindLabel="name" bindValue="value" (change)="Onselectstatus($event)" placeholder="Status" aria-label="Status"></ng-select>
+      <ng-select [items]="expiryOptions" appendTo="body" bindLabel="name" bindValue="value" (change)="onSelectExpiry($event)" placeholder="RC Expiry" aria-label="RC Expiry"></ng-select>
       <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (keyup)="applyTextFilter($event)" />
       <button type="button" class="export-btn" (click)="exportExcel()">Export Excel</button>
       <button type="button" class="add-btn" (click)="AddnewRC()">New RC</button>
@@ -116,6 +117,18 @@
                             class="text-center"> End Date </th>
                         <td mat-cell *matCellDef="let element" class="text-center text-secondary fw-medium">
                             {{element.ContractEndDate || '-'}}
+                            <div *ngIf="element.ValidTill && element.ValidTill !== element.ContractEndDate" class="small">Extended to {{element.ValidTill}}</div>
+                        </td>
+                    </ng-container>
+
+                    <ng-container matColumnDef="expiry">
+                        <th mat-header-cell *matHeaderCellDef class="text-center"> Expiry </th>
+                        <td mat-cell *matCellDef="let element" class="text-center">
+                            <span *ngIf="element.DaysToExpiry != null; else noExpiry" class="badge rounded-pill px-3 py-1"
+                                [ngClass]="element.DaysToExpiry < 0 ? 'bg-danger' : element.DaysToExpiry <= 90 ? 'bg-warning text-dark' : 'bg-success'">
+                                {{ expiryLabel(element.DaysToExpiry) }}
+                            </span>
+                            <ng-template #noExpiry>-</ng-template>
                         </td>
                     </ng-container>
 

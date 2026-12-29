@@ -6,7 +6,7 @@ import { ToastrService } from 'ngx-toastr';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService } from 'src/app/service/api.service';
 import { CollapseModule } from 'src/app/collapse';
-import { MatTableExporterModule } from 'mat-table-exporter';
+import { MatTableExporterDirective, MatTableExporterModule } from 'mat-table-exporter';
 import { MaterialModule } from 'src/app/material-module';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
@@ -14,6 +14,8 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { SupplierPageSkeletonComponent } from '../../component/Suppliers/supplier-page-skeleton/supplier-page-skeleton.component';
+import { Subscription } from 'rxjs';
+import { connectSort, latestFirst } from '../report-grid';
 
 @Component({
   selector: 'app-tender-wise-po-details',
@@ -47,14 +49,16 @@ export class TenderWisePoDetailsComponent {
   dataSource!: MatTableDataSource<any>;
   loading: boolean = false;
 
-  @ViewChild('paginator') paginator!: MatPaginator;
-  @ViewChild('sort') sort!: MatSort;
+  // The grid is created after loading, so these connect when it appears.
+  @ViewChild('paginator') set paginator(value: MatPaginator | undefined) { this.dataSource.paginator = value ?? null; }
+  @ViewChild('exporter') exporter?: MatTableExporterDirective;
+  @ViewChild('sort') set sort(value: MatSort | undefined) { connectSort(this.dataSource, value); }
 
   displayedColumns: string[] = [
-    'sno', 'directorate', 'supplierName', 'tenderNo', 'tenderDate',
-    'poNo', 'poDate', 'contractDate', 'contractEndDate', 'poQty',
-    'supplyQty', 'receiptQty', 'installQty', 'basicRate',
-    'percentage', 'unitPrice', 'itemCode', 'itemName'
+    'sno', 'facility_aut_name', 'supplier_name', 'tender_no', 'tender_date',
+    'pono', 'POdate', 'contract_date', 'contract_end_date', 'poqty',
+    'Supplyqty', 'receiptQTY', 'insqty', 'basic_rate',
+    'percentage', 'single_unit_price', 'item_code_as_per_tender', 'item_name'
   ];
 
   constructor(
@@ -67,6 +71,7 @@ export class TenderWisePoDetailsComponent {
 
   ngOnInit() {
     this.loadTenders();
+    this.loadData();
   }
 
   loadTenders() {
@@ -80,23 +85,21 @@ export class TenderWisePoDetailsComponent {
     });
   }
 
-  loadData() {
-    if (!this.selectedTenderId) {
-      this.toastr.warning('Please select a tender.');
-      return;
-    }
-    this.loading = true;
-    const apiUrl = `Reports/tender-wise-po-details?tenderId=${this.selectedTenderId}`;
+  private request?: Subscription;
 
-    this.api.get(apiUrl).subscribe({
+  loadData() {
+    this.loading = true;
+    const apiUrl = `Reports/tender-wise-po-details?tenderId=${this.selectedTenderId || 0}`;
+
+    this.request?.unsubscribe(); // a newer filter replaces the running request
+
+    this.request = this.api.get(apiUrl).subscribe({
       next: (res: any) => {
-        this.dispatchData = (res || []).map((item: any, index: number) => ({
+        this.dispatchData = latestFirst(res, 'POdate').map((item: any, index: number) => ({
           ...item,
           sno: index + 1,
         }));
         this.dataSource.data = this.dispatchData;
-        this.dataSource.paginator = this.paginator;
-        this.dataSource.sort = this.sort;
         this.cdr.detectChanges();
         this.loading = false;
       },
@@ -114,13 +117,10 @@ export class TenderWisePoDetailsComponent {
   }
 
   exportToExcel() {
-    const exporter: any = document.querySelector('[matTableExporter]');
-    if (exporter && exporter.exportTable) {
-      exporter.exportTable('xlsx', {
-        fileName: 'TenderWisePODetails',
-        sheet: 'Data',
-        Props: { Author: 'cgmsc' },
-      });
-    }
+    this.exporter?.exportTable('xlsx', {
+      fileName: 'TenderWisePODetails',
+      sheet: 'Data',
+      Props: { Author: 'cgmsc' },
+    });
   }
 }

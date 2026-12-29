@@ -3,18 +3,19 @@
 
   <div class="datagrid">
     <div class="table-toolbar filters">
-      <label class="date-pill"><span>From</span><input aria-label="From date" type="date" name="From date" [(ngModel)]="Fromdt" /></label>
-      <label class="date-pill"><span>To</span><input aria-label="To date" type="date" name="To date" [(ngModel)]="Todt" /></label>
-      <select aria-label="PO Type" [(ngModel)]="poType" name="poType" (change)="onCategoryChange()"><option value="ID">Invoice Date Wise</option><option value="ED">Supplier Entry Date Wise</option></select>
-      <button type="button" class="show-btn" (click)="GetTenderSupplierData()">Show Data</button>
-      <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (keyup)="applyTextFilter($event)" />
-      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'PODetails', sheet: 'PODetails', Props: { Author: 'cgmsc' }})">Export Excel</button>
+      <label class="date-pill"><span>From</span><input aria-label="From date" type="date" name="From date" [(ngModel)]="Fromdt" (ngModelChange)="loadData()" /></label>
+      <label class="date-pill"><span>To</span><input aria-label="To date" type="date" name="To date" [(ngModel)]="Todt" (ngModelChange)="loadData()" /></label>
+      <select aria-label="PO Type" [(ngModel)]="poType" (ngModelChange)="loadData()" name="poType" ><option value="ID">Invoice Date Wise</option><option value="ED">Supplier Entry Date Wise</option></select>
+      <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (input)="onSearch($event)" />
+      <button type="button" class="export-btn" (click)="exportToExcel()" [disabled]="exporting || !totalCount">{{ exporting ? 'Exporting...' : 'Export Excel' }}</button>
     </div>
 
-    <div class="table-wrap">
+    <app-supplier-page-skeleton *ngIf="loading" type="table" [rows]="8" [cols]="12" />
+
+    <div class="table-wrap" [style.display]="loading ? 'none' : null">
       <table class="po-grid" mat-table
-                                            [dataSource]="dataSource" matTableExporter #exporter="matTableExporter"
-                                            matSort #sort="matSort">
+                                            [dataSource]="dataSource"
+                                            matSort (matSortChange)="loadData()">
 
                                             <ng-container matColumnDef="sno">
                                                 <th mat-header-cell *matHeaderCellDef mat-sort-header
@@ -229,6 +230,6 @@
 
                                         </table>
     </div>
-    <mat-paginator #paginator [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
+    <mat-paginator [length]="totalCount" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[25, 50, 100, 150]" (page)="onPage($event)" showFirstLastButtons></mat-paginator>
   </div>
 </div>
