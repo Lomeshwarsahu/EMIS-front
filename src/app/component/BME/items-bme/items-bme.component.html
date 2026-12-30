@@ -5,7 +5,7 @@
 <div class="emis-modal" *ngIf="showForm" role="dialog" aria-modal="true" aria-labelledby="addEquipmentTitle"
     (keydown.escape)="closeForm()">
     <div class="emis-modal-header">
-        <h5 id="addEquipmentTitle"><i class="bi bi-tools me-2"></i>Equipment Details</h5>
+        <h5 id="addEquipmentTitle"><i class="bi bi-tools me-2"></i>{{ editId ? 'Edit Item' : 'Add New Item' }}</h5>
         <button type="button" class="btn-close" aria-label="Close" (click)="closeForm()"></button>
     </div>
 
@@ -111,13 +111,15 @@
 
             <div class="d-flex justify-content-end mt-4 pt-3 border-top gap-2">
                 <button type="button" class="btn btn-light border" (click)="closeForm()">Cancel</button>
-                <button type="submit" class="btn btn-success px-4" [disabled]="equipmentForm.invalid">
-                    <i class="bi bi-save me-1"></i> Save Equipment
+                <button type="submit" class="show-btn popup-save" [disabled]="equipmentForm.invalid">
+                    <i class="bi bi-save me-1"></i> {{ editId ? 'Update Item' : 'Save Equipment' }}
                 </button>
             </div>
         </form>
     </div>
 </div>
+
+  <input #specFile type="file" accept=".pdf,application/pdf" hidden (change)="uploadFile($event)" />
 
   <div class="datagrid">
     <div class="table-toolbar filters">
@@ -138,7 +140,7 @@
 
                 <ng-container matColumnDef="ItemCodeAsPerTender">
                     <th mat-header-cell *matHeaderCellDef mat-sort-header class=""> Item Code </th>
-                    <td mat-cell *matCellDef="let element" class="fw-semibold text-primary"> {{element.ItemCodeAsPerTender}} </td>
+                    <td mat-cell *matCellDef="let element" class="fw-semibold"> {{element.ItemCodeAsPerTender}} </td>
                 </ng-container>
 
                 <ng-container matColumnDef="ItemName">
@@ -149,13 +151,13 @@
                 <ng-container matColumnDef="RCValid">
                     <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center"> RC Valid </th>
                     <td mat-cell *matCellDef="let element" class="text-center"> 
-                        <span [ngClass]="element.RCValid === 'Yes' ? 'text-success' : 'text-danger'">{{element.RCValid}}</span>
+                        <span >{{element.RCValid}}</span>
                     </td>
                 </ng-container>
 
                 <ng-container matColumnDef="EstimatedCost">
                     <th mat-header-cell *matHeaderCellDef mat-sort-header class=""> Approx Rate (₹) </th>
-                    <td mat-cell *matCellDef="let element" class="text-success fw-bold"> 
+                    <td mat-cell *matCellDef="let element" class="fw-semibold"> 
                         {{element.EstimatedCost != null ? element.EstimatedCost : '0'}} 
                     </td>
                 </ng-container>
@@ -163,7 +165,7 @@
                 <ng-container matColumnDef="AMC">
                     <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center"> AMC Req. </th>
                     <td mat-cell *matCellDef="let element" class="text-center">
-                        <i class="bi" [ngClass]="element.AMC === 'Yes' ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger'"></i>
+                        {{element.AMC}}
                     </td>
                 </ng-container>
 
@@ -171,7 +173,7 @@
                     <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center"> Prev. Maint. </th>
                     <td mat-cell *matCellDef="let element" class="text-center">
                         <span *ngIf="element.PM === 'Yes' && element.PmMonth">{{element.PmMonth}} Months</span>
-                        <span *ngIf="element.PM === 'No' || !element.PmMonth" class="text-danger">No</span>
+                        <span *ngIf="element.PM === 'No' || !element.PmMonth">No</span>
                     </td>
                 </ng-container>
 
@@ -188,16 +190,23 @@
                 <ng-container matColumnDef="File-uplod">
                     <th mat-header-cell *matHeaderCellDef class="text-center"> Upload </th>
                     <td mat-cell *matCellDef="let element" class="text-center">
-                        <button class="btn btn-sm btn-link text-secondary" title="Upload File">
-                            <i class="bi bi-cloud-arrow-up fs-5"></i>
-                        </button>
+                        <span class="row-actions">
+                            <button type="button" class="btn btn-sm btn-link text-secondary" [attr.aria-label]="'Upload specification PDF for ' + element.ItemCodeAsPerTender"
+                                [title]="element.HasFile ? 'Replace specification (PDF, max 2 MB)' : 'Upload specification (PDF, max 2 MB)'" (click)="chooseFile(element)">
+                                <i class="bi bi-cloud-arrow-up fs-5"></i>
+                            </button>
+                            <button *ngIf="element.HasFile" type="button" class="btn btn-sm btn-link" title="View specification"
+                                [attr.aria-label]="'View specification of ' + element.ItemCodeAsPerTender" (click)="viewFile(element)">
+                                <i class="bi bi-file-earmark-pdf fs-5"></i>
+                            </button>
+                        </span>
                     </td>
                 </ng-container>
 
                 <ng-container matColumnDef="action">
                     <th mat-header-cell *matHeaderCellDef class="text-center"> Action </th>
                     <td mat-cell *matCellDef="let element" class="text-center">
-                        <button class="btn btn-sm btn-link text-primary" title="Edit Item">
+                        <button type="button" class="btn btn-sm btn-link text-primary" title="Edit Item" [attr.aria-label]="'Edit ' + element.ItemCodeAsPerTender" (click)="editItem(element)">
                             <i class="bi bi-pencil-square fs-5"></i>
                         </button>
                     </td>

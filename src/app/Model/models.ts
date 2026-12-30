@@ -646,6 +646,7 @@ export interface EquipmentItemDTO {
   TenderNo: string
   Category: string
   CategoryId: number
+  HasFile: boolean
 }
 export interface UnmappedItemDTO {
   sno:number

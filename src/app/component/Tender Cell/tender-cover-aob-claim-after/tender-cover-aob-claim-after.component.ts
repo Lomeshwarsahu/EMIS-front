@@ -7,6 +7,7 @@ import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { showSuccess } from 'src/app/helper/success-popup';
 import { ApiService } from 'src/app/service/api.service';
+import { FreezeButtonComponent, lockShown } from '../../freeze-button/freeze-button.component';
 import { DateInputDirective } from '../../../directives/date-input.directive';
 
 // Legacy: EMSRole/Tender/TenderCoverAObClaimAfter.aspx
@@ -14,7 +15,7 @@ import { DateInputDirective } from '../../../directives/date-input.directive';
 @Component({
   selector: 'app-tender-cover-aob-claim-after',
   standalone: true,
-  imports: [DateInputDirective, CommonModule, FormsModule, NgSelectModule],
+  imports: [DateInputDirective, FreezeButtonComponent, CommonModule, FormsModule, NgSelectModule],
   templateUrl: './tender-cover-aob-claim-after.component.html',
   styleUrls: [
     '../../Suppliers/supplier-po-pages.shared.css',
@@ -34,6 +35,7 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
   popupItems: any[] = [];
 
   coverBDate = '';
+  frozen = false; // this tender was finalized just now: the button shows the closed lock
 
   constructor(
     private api: ApiService,
@@ -59,6 +61,7 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
   // Picking a tender loads it at once (no Show Data button); clearing hides the data
   onTenderChange(id: any) {
     this.tenderId = id;
+    this.frozen = false;
     if (!id) {
       this.closePopup();
       this.shown = false;
@@ -220,6 +223,8 @@ export class TenderCoverAObClaimAfterComponent implements OnInit {
       next: async (res: any) => {
         this.spinner.hide();
         this.coverBDate = '';
+        this.frozen = true;
+        await lockShown();
         await showSuccess(res?.message || 'COVER-A Final Summary Sheet Updated Successfully', true);
         // Finalize is once only: the tender leaves the list
         this.tenderList = this.tenderList.filter((t) => t.TenderId !== tenderId);

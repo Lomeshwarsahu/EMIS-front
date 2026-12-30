@@ -1,5 +1,5 @@
 import { CommonModule,DatePipe  } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, HostListener } from '@angular/core';
 import { ChangeDetectorRef, ViewChild } from '@angular/core';
 import {
   FormBuilder,
@@ -32,7 +32,6 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
-declare var bootstrap: any;
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatOptionModule } from '@angular/material/core';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -83,20 +82,8 @@ Diectorateid:any;
   @ViewChild('paginator') paginator!: MatPaginator;
   @ViewChild('sort') sort!: MatSort;
   displayedColumns: string[] = [
-    'sno',
-    'IndentConNo',
-    'IndentConsolidationId',
-    'ConsolidatedDate',
-    'EquipmentCount',
-    'ProposedQty',
-    'FinalQty',
-    'EStatus',
-    'UploadStatus',
-    'AddItem',
-     'action'
-
-
-
+    'sno', 'IndentConNo', 'Description', 'ConsolidatedDate', 'EquipmentCount',
+    'ProposedQty', 'FinalQty', 'EStatus', 'UploadStatus', 'AddItem',
   ];
 
   constructor(
@@ -328,7 +315,7 @@ generateTender(form: NgForm) {
         description: ''
       };
       
-      this.closeModal(); // Hide modal popup container layout overlays
+      this.closeForm(); // Hide modal popup container layout overlays
       
       // 6. Refresh active reporting dashboard grid tables if method exists
       if (typeof (this as any).loadGridDataReport === 'function') {
@@ -343,20 +330,15 @@ generateTender(form: NgForm) {
   });
 }
 
-closeModal() {
-  const modalElement = document.getElementById('tenderModal');
-  const modalInstance = bootstrap.Modal.getInstance(modalElement);
-  if (modalInstance) {
-    modalInstance.hide();
-  }
-}
-ngAfterViewInit(){
-  // ngAfterViewInit mein ye jodein agar problem solve na ho
-  document.getElementById('tenderModal')?.addEventListener('shown.bs.modal', (e) => {
-    const input = document.getElementById('tenderNo');
-    input?.focus();
-  });
+showForm = false;
 
+openForm() {
+  this.showForm = true;
+}
+
+@HostListener('document:keydown.escape')
+closeForm() {
+  this.showForm = false;
 }
 }
 

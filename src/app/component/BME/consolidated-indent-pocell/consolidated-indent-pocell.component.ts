@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, HostListener } from '@angular/core';
 import { ChangeDetectorRef, ViewChild } from '@angular/core';
 import {
   FormBuilder,
@@ -22,13 +22,11 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
-declare var bootstrap: any;
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatOptionModule } from '@angular/material/core';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
-declare var bootstrap: any;
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { DateInputDirective } from '../../../directives/date-input.directive';
 
@@ -93,19 +91,8 @@ financial_year_id=19;
   @ViewChild('paginator') paginator!: MatPaginator;
   @ViewChild('sort') sort!: MatSort;
 displayedColumns: string[] = [
-  'sno',
-  'UserName',
-  'IndentConNo',
-  'ConsolidatedDate',
-  'NosIndentQty',
-  'EStatus',
-  'UploadStatus',
-  'IsBackEntry',
-  'FinalQty',
-  'indentReoprt',
-  'Download',
-  'insertRemarks',
-  'actions',
+  'sno', 'UserName', 'IndentConNo', 'Description', 'ConsolidatedDate',
+  'NosIndentQty', 'EStatus', 'UploadStatus', 'actions',
 ];
  constructor(
     private spinner: NgxSpinnerService,
@@ -230,6 +217,10 @@ var DID=12;
       queryParams: {tender_no:tender_no},
     });
   }
+ // Legacy UpdatePO -> Indent_editPocell.aspx?ICID=
+ openAddItem(id: number) {
+   this.router.navigate(['/IndentEditDHSPO'], { queryParams: { IndentConsolidationId: id } });
+ }
  openAddRTenderItems(tender_no :any) {
    this.router.navigate(['/AddRTenderItems'], {
       queryParams: {tender_no:tender_no},
@@ -283,20 +274,15 @@ newTender: any = {
 Newtender(){
 
 }
-closeModal() {
-  const modalElement = document.getElementById('tenderModal');
-  const modalInstance = bootstrap.Modal.getInstance(modalElement);
-  if (modalInstance) {
-    modalInstance.hide();
-  }
-}
-ngAfterViewInit(){
-  // ngAfterViewInit mein ye jodein agar problem solve na ho
-  document.getElementById('tenderModal')?.addEventListener('shown.bs.modal', (e) => {
-    const input = document.getElementById('tenderNo');
-    input?.focus();
-  });
+showForm = false;
 
+openForm() {
+  this.showForm = true;
+}
+
+@HostListener('document:keydown.escape')
+closeForm() {
+  this.showForm = false;
 }
 
 // Initializing the model
@@ -332,7 +318,7 @@ generateTenderrr(form: NgForm) {
       this.spinner.hide();
       this.toastr.success(res.message);
       form.resetForm(); 
-      this.closeModal();
+      this.closeForm();
     },
     error: (err) => {
       this.spinner.hide();
@@ -365,7 +351,7 @@ generateTender1(form: any) {
         this.resetTenderForm();
         
         // Modal close karne ka logic
-        this.closeModal(); 
+        this.closeForm(); 
       },
       error: (err: any) => {
         this.spinner.hide();
@@ -433,7 +419,7 @@ generateTender(form: NgForm) {
         description: ''
       }); 
       
-      this.closeModal(); // Target overlay hide trigger
+      this.closeForm(); // Target overlay hide trigger
       
       // Agar main interface dashboard update function exist karta hai toh call karein
       this.loadGrid();
@@ -444,13 +430,5 @@ generateTender(form: NgForm) {
       this.toastr.error(err.error?.message || "Error occurred while saving transaction.");
     }
   });
-}
-
-closeModal1() {
-  // Modal close element bootstrap trigger execution standard system fallback
-  const modalCloseBtn = document.querySelector('[data-bs-dismiss="modal"]') as HTMLElement;
-  if (modalCloseBtn) {
-    modalCloseBtn.click();
-  }
 }
 }

@@ -160,16 +160,4 @@ export class TenderStatusComponent {
       Props: { Author: 'cgmsc' },
     });
   }
-
-  getStatusClass(status: string): string {
-    if (!status) return '';
-    const s = status.toLowerCase().replace(/\s+/g, '-');
-    if (s.includes('live')) return 'status-live';
-    if (s.includes('cover-a')) return 'status-cover-a';
-    if (s.includes('cover-b')) return 'status-cover-b';
-    if (s.includes('demo')) return 'status-demo';
-    if (s.includes('price')) return 'status-price-opened';
-    if (s.includes('cancel')) return 'status-cancelled';
-    return '';
-  }
 }

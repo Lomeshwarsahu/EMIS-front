@@ -32,20 +32,22 @@ describe('TenderCoverAObClaimAfterComponent', () => {
     api.get.calls.reset();
   });
 
-  it('shows the success animation on finalize and reloads after it', fakeAsync(() => {
+  it('locks the button, shows the success animation on finalize and then clears the tender', fakeAsync(() => {
     component.finalize();
-    tick();
+    expect(component.frozen).toBeTrue();
+    tick(1300); // the lock closes first
     expect(popup).toHaveBeenCalledTimes(1);
-    expect(api.get).withContext('animation still playing').not.toHaveBeenCalled();
+    expect(component.tenderId).withContext('animation still playing').toBe(5);
     close({});
     tick();
-    expect(api.get).toHaveBeenCalled();
+    expect(component.tenderId).toBeNull();
   }));
 
   it('shows no success animation when finalize fails', () => {
     api.post1.and.returnValue(throwError(() => ({ error: {} })));
     component.finalize();
     expect(popup).not.toHaveBeenCalled();
+    expect(component.frozen).toBeFalse();
     expect(component.coverBDate).toBe('2026-12-29');
   });
 });

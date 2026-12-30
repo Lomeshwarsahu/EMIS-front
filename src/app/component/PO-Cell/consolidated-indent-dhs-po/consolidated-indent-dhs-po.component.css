@@ -1,65 +1,49 @@
-/* Core Grid Header Style Configuration */
-.table-header {
-  background-color: #f8f9fa !important;
-  color: #495057 !important;
-  font-weight: 600 !important;
-  font-size: 0.8rem !important;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  border-bottom: 2px solid #e3e6f0 !important;
-  vertical-align: middle;
+/* One calm palette: dark text, grey, theme orange only for a pending state */
+.indent-modal {
+  width: min(720px, calc(100vw - 32px));
 }
 
-/* Micro Transitions for Grid Rows Mapping Actions */
-.table-row {
-  transition: background-color 0.15s ease-in-out;
-}
-.table-row:hover {
-  background-color: rgba(var(--bs-primary-rgb), 0.02) !important;
-  cursor: pointer;
+.indent-modal .form-label {
+  margin-bottom: 2px;
+  font-size: 12px;
 }
 
-/* Eye action icon wrapper animations hover fallback rules */
-.btn-hover-info:hover {
-  background-color: #e0f7fa !important;
-  border-color: #b2ebf2 !important;
+.popup-save {
+  min-height: 36px;
+  padding: 6px 20px;
 }
 
-/* Custom Standard WebKit Scrollbar styling extensions */
-.style-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.style-scrollbar::-webkit-scrollbar-track {
-  background: #f8f9fa;
-}
-.style-scrollbar::-webkit-scrollbar-thumb {
-  background: #ccd1d9;
-  border-radius: 4px;
-}
-.style-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #aab2bd;
+.strong {
+  font-weight: 600;
 }
 
-.tracking-wide {
-  letter-spacing: 0.5px;
-}
-/* Dark theme — matches the unified EMIS / supplier palette */
-:host-context(html[data-theme='dark']) .style-scrollbar::-webkit-scrollbar-track {
-  background: #0c0e12;
+.nowrap {
+  white-space: nowrap;
 }
 
-:host-context(html[data-theme='dark']) .style-scrollbar::-webkit-scrollbar-thumb {
-  background: #334155;
+.pending {
+  color: #c2410c;
+  font-weight: 600;
 }
 
-:host-context(html[data-theme='dark']) .style-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+:host-context(html[data-theme='dark']) .pending {
+  color: #fb923c;
 }
 
-/* Dark theme — matches the unified EMIS / supplier palette */
-:host-context(html[data-theme='dark']) .btn-hover-info:hover {
-  background-color: rgba(6, 182, 212, 0.15) !important;
-  border-color: rgba(34, 211, 238, 0.4) !important;
-  color: #22d3ee !important;
+.row-links {
+  display: inline-flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.row-links button {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+/* The grid uses the full page width (styles.css shrinks a grid to its content) */
+.supplier-po-page > .datagrid {
+  width: 100% !important;
 }

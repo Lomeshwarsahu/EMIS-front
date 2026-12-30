@@ -1,190 +1,101 @@
 <div class="supplier-po-page">
-  <h2 class="page-title wide">Tender Dashboard</h2>
+  <h2 class="page-title wide">Add Indent DME</h2>
 
   <div class="datagrid">
     <form class="table-toolbar filters" #filterForm="ngForm">
       <!-- Loads on open (current year, all institutes) and again on every change; no Show button (legacy btnShow) -->
-      <ng-select class="bg-white" [items]="yearlist" appendTo="body" bindLabel="year" bindValue="financial_year_id" placeholder="Search Year..." [(ngModel)]="filterData.financialYearId" (ngModelChange)="loadGrid()" name="FinancialYearId" [clearable]="false"> </ng-select>
-      <ng-select class="bg-white" [items]="DMElist" appendTo="body" bindLabel="USER_NAME" bindValue="USER_ID" placeholder="All DME Institutes" [(ngModel)]="filterData.USER_ID" (ngModelChange)="loadGrid()" name="TypeId"> </ng-select>
+      <ng-select [items]="yearlist" appendTo="body" bindLabel="year" bindValue="financial_year_id" placeholder="Search Year..." [(ngModel)]="filterData.financialYearId" (ngModelChange)="loadGrid()" name="FinancialYearId" [clearable]="false"> </ng-select>
+      <ng-select [items]="DMElist" appendTo="body" bindLabel="USER_NAME" bindValue="USER_ID" placeholder="All DME Institutes" [(ngModel)]="filterData.USER_ID" (ngModelChange)="loadGrid()" name="TypeId"> </ng-select>
       <input type="text" class="toolbar-search" placeholder="Search..." aria-label="Search" (keyup)="applyTextFilter($event)" />
-      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'Tender_Dashboard', sheet: 'Tender_Dashboard', Props: { Author: 'cgmsc' }})">Export Excel</button>
+      <button type="button" class="export-btn" (click)="exporter.exportTable('xlsx', { fileName: 'Indent_DME', sheet: 'Indent_DME', Props: { Author: 'cgmsc' }})">Export Excel</button>
       <button type="button" class="clear-btn" (click)="onResetFilter(filterForm)">Clear Filter</button>
-      <button type="button" class="show-btn" data-bs-toggle="modal" data-bs-target="#SendModall">Generate New Tender</button>
+      <button type="button" class="add-btn" (click)="openForm()">New Indent</button>
     </form>
 
     <div class="table-wrap">
-      <table class="po-grid" mat-table matTableExporter
-                    [dataSource]="dataSource" #exporter="matTableExporter" matSort #sort="matSort">
+      <table class="po-grid" mat-table matTableExporter [dataSource]="dataSource" #exporter="matTableExporter"
+        [hiddenColumns]="[8]" matSort #sort="matSort">
+        <ng-container matColumnDef="sno">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">S.No</th>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.sno }}</td>
+        </ng-container>
 
-                    <ng-container matColumnDef="sno" sticky>
-                        <th mat-header-cell *matHeaderCellDef class="text-center"
-                            style="width: 60px;"> S.No </th>
-                        <td mat-cell *matCellDef="let element" class="text-center text-muted fw-medium"> {{element.sno}}
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="UserName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header >MC/MCH Name</th>
+          <td mat-cell *matCellDef="let element" class="strong">{{ element.UserName }}</td>
+        </ng-container>
 
-                    <ng-container matColumnDef="UserName">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header class="">MC/MCH Name
-                        </th>
-                        <td mat-cell *matCellDef="let element" class="fw-bold text-dark">
-                            {{element.UserName}},{{element.UserId}}
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="IndentConNo">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header >Indent No</th>
+          <td mat-cell *matCellDef="let element" class="nowrap">{{ element.IndentConNo || '-' }}</td>
+        </ng-container>
 
-                    <ng-container matColumnDef="IndentConNo">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header
-                            class="text-center">
-                            Indent No</th>
-                        <td mat-cell *matCellDef="let element" class="text-center">
-                            <span
-                                class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle px-2 py-1">
-                                {{element.IndentConNo}}
-                            </span>
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="Description">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header >Letter No</th>
+          <td mat-cell *matCellDef="let element" class="wrap-cell">{{ element.Description || '-' }}</td>
+        </ng-container>
 
-                    <ng-container matColumnDef="ConsolidatedDate">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-end">
-                           Indent Date </th>
-                        <td mat-cell *matCellDef="let element" class="text-end fw-bold text-success">
-                             {{element.ConsolidatedDate}}
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="ConsolidatedDate">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Indent Date</th>
+          <td mat-cell *matCellDef="let element" class="text-center nowrap">{{ element.ConsolidatedDate || '-' }}</td>
+        </ng-container>
 
-                    <ng-container matColumnDef="NosIndentQty">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header
-                            class="text-center">
-                            No of Items </th>
-                        <td mat-cell *matCellDef="let element" class="text-center">
-                            <span class="badge rounded-pill bg-info text-dark bg-opacity-25 border border-info">
-                                {{element.NosIndentQty}}
-                            </span>
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="NosIndentQty">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">No of Items</th>
+          <td mat-cell *matCellDef="let element" class="text-center">{{ element.NosIndentQty }}</td>
+        </ng-container>
 
-                    <ng-container matColumnDef="EStatus">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header
-                            class="text-center">
-                            Indent Status </th>
-                        <td mat-cell *matCellDef="let element" class="text-center text-muted">
-                            {{element.EStatus}}
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="EStatus">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">Status</th>
+          <td mat-cell *matCellDef="let element" class="text-center"><span [class.pending]="element.EStatus !== 'Completed'">{{ element.EStatus || '-' }}</span></td>
+        </ng-container>
 
-                    <ng-container matColumnDef="UploadStatus">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header
-                            class="text-center">
-                         AI Letter Upload</th>
-                        <td mat-cell *matCellDef="let element" class="text-center fw-semibold text-secondary">
-                            {{element.UploadStatus}}
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="UploadStatus">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="text-center">AI Letter</th>
+          <td mat-cell *matCellDef="let element" class="text-center nowrap"><span [class.pending]="element.UploadStatus !== 'Uploaded'">{{ element.UploadStatus || 'Not Uploaded' }}</span></td>
+        </ng-container>
 
-                    <ng-container matColumnDef="IsBackEntry">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header class="">
-                            Is Back Entry
-                        </th>
-                        <td mat-cell *matCellDef="let element" class="text-wrap text-muted" style="min-width: 250px;">
-                            {{element.IsBackEntry}}
-                        </td>
-                    </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="text-center">Actions</th>
+          <td mat-cell *matCellDef="let element" class="text-center">
+            <span class="row-links">
+              <button type="button" (click)="openAddItem(element.IndentConsolidationId)">Add Item</button>
+              <button type="button" (click)="opennewpage(element.TenderId)">Items</button>
+              <button type="button" (click)="openAddRExcel(element.TenderId)">Excel</button>
+              <button type="button" (click)="openCovAaddRemuvie(element.TenderId)">Remarks</button>
+              <button type="button" (click)="OpenCovAItemsEntry(element.TenderId)">Action</button>
+            </span>
+          </td>
+        </ng-container>
 
-                    <ng-container matColumnDef="FinalQty">
-                        <th mat-header-cell *matHeaderCellDef class="text-center border-start"
-                            style="z-index: 100;"> FinalQty </th>
-                        <td mat-cell *matCellDef="let element" class="text-center border-start bg-white">
-                            <button
-                                class="btn btn-sm btn-outline-info text-dark rounded-pill px-3 shadow-sm text-nowrap"
-                                (click)="opennewpage(element.TenderId)">
-                                No of Items
-                            </button>
-                        </td>
-                    </ng-container>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
 
-                    <ng-container matColumnDef="indentReoprt">
-                        <th mat-header-cell *matHeaderCellDef class="text-center border-start"
-                            style="z-index: 100;"> Indent Report</th>
-                        <td mat-cell *matCellDef="let element" class="text-center border-start bg-white">
-                            <button class="btn btn-sm rounded-pill px-3 shadow-sm text-nowrap add-btn"
-                                (click)="openAddRTenderItems(element.TenderId)">
-                                Add Item
-                            </button>
-                        </td>
-                    </ng-container>
-
-                    <ng-container matColumnDef="Download">
-                        <th mat-header-cell *matHeaderCellDef class="text-center border-start"
-                            style="z-index: 100;">Download </th>
-                        <td mat-cell *matCellDef="let element" class="text-center border-start bg-white">
-                            <button class="btn btn-sm btn-outline-success rounded-pill px-3 shadow-sm text-nowrap"
-                                (click)="openAddRExcel(element.TenderId)">
-                                Excel
-                            </button>
-                        </td>
-                    </ng-container>
-
-                    <ng-container matColumnDef="insertRemarks">
-                        <th mat-header-cell *matHeaderCellDef class="text-center border-start"
-                            style="z-index: 100;"> Insert Remarks</th>
-                        <td mat-cell *matCellDef="let element" class="text-center border-start bg-white">
-                            <button
-                                class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 shadow-sm text-nowrap"
-                                (click)="openCovAaddRemuvie(element.TenderId)">
-                                Remarks
-                            </button>
-                        </td>
-                    </ng-container>
-
-                    <ng-container matColumnDef="actions">
-                        <th mat-header-cell *matHeaderCellDef class="text-center border-start"
-                            style="z-index: 100;"> actions </th>
-                        <td mat-cell *matCellDef="let element" class="text-center border-start bg-white">
-                            <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-sm text-nowrap"
-                                (click)="OpenCovAItemsEntry(element.TenderId)">
-                                actions
-                            </button>
-                        </td>
-                    </ng-container>
-                    
-
-                    <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-                    <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-                        style="cursor: pointer; transition: background-color 0.2s ease;" class="hover-shadow-sm">
-                    </tr>
-
-                    <tr class="mat-row" *matNoDataRow>
-                        <td class="mat-cell text-center py-5 text-muted" [attr.colspan]="displayedColumns.length">
-                            <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                            No records found matching your criteria.
-                        </td>
-                    </tr>
-                </table>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="empty-row" [attr.colspan]="displayedColumns.length">No indents found.</td>
+        </tr>
+      </table>
     </div>
     <mat-paginator #paginator class="bg-transparent" [pageSizeOptions]="[25, 50, 100, 150]" showFirstLastButtons></mat-paginator>
   </div>
 </div>
 
-<div class="modal fade rounded" id="SendModall" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
-    aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4">
-
-            <div class="modal-header bg-success text-white py-3 border-0 rounded-top-4">
-                <h5 class="modal-title d-flex align-items-center">
-                    <i class="bi bi-plus-circle me-2"></i>New Indent No Generation
-                </h5>
-                <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="modal"
-                    aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body p-4 bg-light-subtle">
-                <form #forwardForm="ngForm" (ngSubmit)="generateTender(forwardForm)" novalidate>
-                    <div class="row g-4">
+<!-- New Indent popup (centred, same as other EMIS forms) -->
+<ng-container *ngIf="showForm">
+    <div class="emis-modal-backdrop"></div>
+    <div class="emis-modal indent-modal" role="dialog" aria-modal="true" aria-labelledby="newIndentTitle">
+        <div class="emis-modal-header">
+            <h5 id="newIndentTitle">New Indent</h5>
+            <button type="button" class="btn-close" aria-label="Close" (click)="closeForm()"></button>
+        </div>
+        <div class="emis-modal-body">
+        <form #forwardForm="ngForm" (ngSubmit)="generateTender(forwardForm)" novalidate>
+                    <div class="row g-3">
 
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small text-muted">Select Facility <span
+                            <label class="form-label fw-semibold">Select Facility <span
                                     class="text-danger">*</span></label>
-                            <select class="form-select border-2 shadow-none py-2 rounded-3" name="selectedUserId"
+                            <select class="form-select" name="selectedUserId"
                                 [(ngModel)]="newTender1.selectedUserId" #facility="ngModel"
                                 [ngClass]="{'is-invalid': facility.invalid && (facility.dirty || facility.touched)}"
                                 required>
@@ -199,9 +110,9 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small text-muted">Select Financial Year <span
+                            <label class="form-label fw-semibold">Select Financial Year <span
                                     class="text-danger">*</span></label>
-                            <select class="form-select border-2 shadow-none py-2 rounded-3" name="finYearId"
+                            <select class="form-select" name="finYearId"
                                 [(ngModel)]="newTender1.finYearId" #finYear="ngModel"
                                 [ngClass]="{'is-invalid': finYear.invalid && (finYear.dirty || finYear.touched)}"
                                 required>
@@ -215,27 +126,22 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small text-muted">Indent Date <span
+                            <label class="form-label fw-semibold">Indent Date <span
                                     class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-white border-2 border-end-0 text-muted">
-                                    <i class="bi bi-calendar3"></i>
-                                </span>
-                                <input type="date"
-                                    class="form-control border-2 border-start-0 shadow-none py-2 rounded-end-3"
+                            <input type="date"
+                                    class="form-control"
                                     name="tenderDate" [(ngModel)]="newTender1.tenderDate" #tDate="ngModel"
                                     [ngClass]="{'is-invalid': tDate.invalid && (tDate.dirty || tDate.touched)}"
                                     required>
-                                <div class="invalid-feedback" *ngIf="tDate.invalid && (tDate.dirty || tDate.touched)">
+                            <div class="invalid-feedback" *ngIf="tDate.invalid && (tDate.dirty || tDate.touched)">
                                     Date is required.
                                 </div>
-                            </div>
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small text-muted">Description/Letter No <span
+                            <label class="form-label fw-semibold">Description/Letter No <span
                                     class="text-danger">*</span></label>
-                            <textarea class="form-control border-2 shadow-none rounded-3" rows="1" name="description"
+                            <textarea class="form-control" rows="1" name="description"
                                 [(ngModel)]="newTender1.description" #tDesc="ngModel"
                                 [ngClass]="{'is-invalid': tDesc.invalid && (tDesc.dirty || tDesc.touched)}"
                                 placeholder="Enter description or letter no..." required></textarea>
@@ -246,23 +152,11 @@
 
                     </div>
 
-                    <div class="d-flex justify-content-center gap-2 gap-md-3 mt-4 mt-md-5 px-2">
-                        <button type="button"
-                            class="btn btn-light border px-3 px-md-5 py-2 rounded-pill fw-semibold text-muted w-auto"
-                            data-bs-dismiss="modal">
-                            Cancel
-                        </button>
-                        <button type="submit"
-                            class="btn btn-primary px-3 px-md-5 py-2 rounded-pill fw-bold shadow w-auto"
-                            [disabled]="forwardForm.invalid">
-                            <i class="bi bi-cloud-arrow-up me-2"></i> Save & Add
-                        </button>
-                    </div>
-                </form>
-
-
+                    <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top">
+                <button type="button" class="btn btn-light border" (click)="closeForm()">Cancel</button>
+                <button type="submit" class="show-btn popup-save" [disabled]="forwardForm.invalid">Save Indent</button>
             </div>
-
+        </form>
         </div>
     </div>
-</div>
+</ng-container>

@@ -272,7 +272,7 @@ const ROUTE_MAP: Record<string, string> = {
   '/fund/mainfundhead.aspx': '/MainFundHead',
   '/mainfundhead.aspx': '/MainFundHead',
   '/mainfundhead': '/MainFundHead',
-  '/emdrefund/emdrefundtenderwise.aspx': '/reports/emd-refund-report',
+  '/emdrefund/emdrefundtenderwise.aspx': '/emd-refund/tenderwise',
   // '/reports/openingbalancerport.aspx' → mapped above with the other Opening Balance links (duplicate key removed).
   '/reports/emddepositereport.aspx': '/emd-refund/emd-deposit',
   '/reports/tenderwise_podetails.aspx': '/orders/purchase-order-dashboard',

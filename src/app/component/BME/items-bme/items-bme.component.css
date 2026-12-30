@@ -1,1 +1,10 @@
 /* Add New Item form uses the global centred .emis-modal popup (styles.css). */
+.row-actions {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+.popup-save {
+  min-height: 36px;
+  padding: 6px 20px;
+}

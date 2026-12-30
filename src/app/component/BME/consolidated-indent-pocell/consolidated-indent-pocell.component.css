@@ -1,0 +1,49 @@
+/* One calm palette: dark text, grey, theme orange only for a pending state */
+.indent-modal {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.indent-modal .form-label {
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+
+.popup-save {
+  min-height: 36px;
+  padding: 6px 20px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.pending {
+  color: #c2410c;
+  font-weight: 600;
+}
+
+:host-context(html[data-theme='dark']) .pending {
+  color: #fb923c;
+}
+
+.row-links {
+  display: inline-flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.row-links button {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+/* The grid uses the full page width (styles.css shrinks a grid to its content) */
+.supplier-po-page > .datagrid {
+  width: 100% !important;
+}

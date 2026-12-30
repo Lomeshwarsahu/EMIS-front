@@ -7,12 +7,12 @@
     <div class="form-card" *ngIf="!loading">
       <div class="form-grid">
         <label class="field">
-          <span class="field-label">Supplier Name <em>*</em></span>
+          <span class="field-label">Company Name <em>*</em></span>
           <input type="text" [(ngModel)]="formData.Name" maxlength="100" [disabled]="saving" />
         </label>
 
         <label class="field">
-          <span class="field-label">Contact Person Name <em>*</em></span>
+          <span class="field-label">Supplier Name <em>*</em></span>
           <input type="text" [(ngModel)]="formData.ContactPersonName" maxlength="100" [disabled]="saving" />
         </label>
 
@@ -37,12 +37,12 @@
         </label>
 
         <label class="field">
-          <span class="field-label">Phone No</span>
+          <span class="field-label">Phone No (optional)</span>
           <input type="text" [(ngModel)]="formData.PhNo" maxlength="11" [disabled]="saving" />
         </label>
 
         <label class="field">
-          <span class="field-label">TIN No</span>
+          <span class="field-label">TIN No (optional)</span>
           <input type="text" [(ngModel)]="formData.TinNo" maxlength="15" [disabled]="saving" />
         </label>
 

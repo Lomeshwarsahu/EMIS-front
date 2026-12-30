@@ -108,7 +108,7 @@
             </tr>
             <tr class="form-actions-row">
               <td colspan="2">
-                <button type="button" class="show-btn" (click)="finalize()">Finalize COVER A Shortlisting</button>
+                <app-freeze-button label="Finalize COVER A Shortlisting" [locked]="frozen" (pressed)="finalize()" />
               </td>
             </tr>
           </tbody>

@@ -75,15 +75,15 @@ export class MasterSupplierAddComponent implements OnInit {
 
   validate(): string | null {
     const d = this.formData;
-    if (!d.Name.trim()) return 'Please insert Supplier Name.';
-    if (!d.ContactPersonName.trim()) return 'Please insert Contact Person Name.';
+    if (!d.Name.trim()) return 'Please insert Company Name.';
+    if (!d.ContactPersonName.trim()) return 'Please insert Supplier Name.';
     if (!d.ContactPersonNumber.trim()) return 'Please insert Contact Person Number.';
     if (!d.MobileNo.trim()) return 'Please insert Mobile Number.';
     if (!d.EmailId.trim()) return 'Please insert Email Id.';
     if (!d.GSTNo.trim()) return 'Please insert GST No.';
     if (!d.Address.trim()) return 'Please insert Address';
-    if (d.Name.length > 100) return 'The limit of Supplier name is 100 characters.';
-    if (d.ContactPersonName.length > 100) return 'The limit of Contact person name is 100 characters.';
+    if (d.Name.length > 100) return 'The limit of Company name is 100 characters.';
+    if (d.ContactPersonName.length > 100) return 'The limit of Supplier name is 100 characters.';
     if (d.MobileNo.length !== 10) return 'The limit of Mobile Number is 10 digits.';
     if (d.EmailId.length > 50) return 'The limit of Email Id is 50 characters.';
     if (d.GSTNo.length > 15) return 'The limit of GST No is 15 characters.';

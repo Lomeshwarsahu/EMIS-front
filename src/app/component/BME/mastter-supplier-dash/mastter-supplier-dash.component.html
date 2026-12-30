@@ -29,7 +29,7 @@
                     </ng-container>
 
                     <ng-container matColumnDef="Name">
-                        <th mat-header-cell *matHeaderCellDef mat-sort-header class="bg-light"> Supplier </th>
+                        <th mat-header-cell *matHeaderCellDef mat-sort-header class="bg-light"> Company Name </th>
                         <td mat-cell *matCellDef="let element" class="fw-semibold text-dark"> {{element.Name}} </td>
                     </ng-container>
 
@@ -80,30 +80,31 @@
 </section>
 
 <!-- Add / Edit supplier popup (closes with Cancel, Esc or after a successful save) -->
-<div class="supplier-modal-backdrop" *ngIf="show">
-    <div class="supplier-modal" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle">
-        <div class="supplier-modal-header">
+<ng-container *ngIf="show">
+    <div class="emis-modal-backdrop"></div>
+    <div class="emis-modal supplier-modal" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle">
+        <div class="emis-modal-header">
             <h5 id="supplierModalTitle">{{ currentSupplierId ? 'Edit Supplier' : 'Add New Supplier' }}</h5>
             <button type="button" class="btn-close" aria-label="Close" (click)="closeForm()"></button>
         </div>
-        <div class="supplier-modal-body">
+        <div class="emis-modal-body">
             <form [formGroup]="supplierForm" (ngSubmit)="onSubmit()">
                 <div class="row g-2">
                     
                     <div class="col-12 col-md-6">
-                        <label class="form-label fw-semibold text-muted">Supplier Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" formControlName="SupplierName" placeholder="Enter Supplier Name" />
+                        <label class="form-label fw-semibold text-muted">Company Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" formControlName="SupplierName" placeholder="Enter Company Name" />
                         <div *ngIf="supplierForm.get('SupplierName')?.invalid && supplierForm.get('SupplierName')?.touched" class="text-danger mt-1 small">
-                            <span *ngIf="supplierForm.get('SupplierName')?.errors?.['required']">Supplier Name is required.</span>
+                            <span *ngIf="supplierForm.get('SupplierName')?.errors?.['required']">Company Name is required.</span>
                             <span *ngIf="supplierForm.get('SupplierName')?.errors?.['maxlength']">Max length is 100 characters.</span>
                         </div>
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label class="form-label fw-semibold text-muted">Contact Person Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" formControlName="ContactPersonName" placeholder="Contact Person Name" />
+                        <label class="form-label fw-semibold text-muted">Supplier Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" formControlName="ContactPersonName" placeholder="Enter Supplier Name" />
                         <div *ngIf="supplierForm.get('ContactPersonName')?.invalid && supplierForm.get('ContactPersonName')?.touched" class="text-danger mt-1 small">
-                            <span *ngIf="supplierForm.get('ContactPersonName')?.errors?.['required']">Contact Person Name is required.</span>
+                            <span *ngIf="supplierForm.get('ContactPersonName')?.errors?.['required']">Supplier Name is required.</span>
                         </div>
                     </div>
 
@@ -142,12 +143,12 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label class="form-label fw-semibold text-muted">Phone No</label>
+                        <label class="form-label fw-semibold text-muted">Phone No <span class="fw-normal">(optional)</span></label>
                         <input type="text" class="form-control" formControlName="PhnNo" placeholder="Enter Phone No" />
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label class="form-label fw-semibold text-muted">Tin No</label>
+                        <label class="form-label fw-semibold text-muted">Tin No <span class="fw-normal">(optional)</span></label>
                         <input type="text" class="form-control" formControlName="TinNo" placeholder="Enter Tin No" />
                     </div>
 
@@ -170,4 +171,4 @@
             </form>
         </div>
     </div>
-</div>
+</ng-container>

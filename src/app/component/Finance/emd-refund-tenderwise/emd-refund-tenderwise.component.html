@@ -8,7 +8,7 @@
         aria-label="Select Supplier"
         [(ngModel)]="selectedSupplierId"
         (change)="loadGrid()">
-        <option [ngValue]="0">-All Suppliers-</option>
+        <option [ngValue]="0">All Suppliers</option>
         <option *ngFor="let s of suppliers" [ngValue]="s.supplierId">
           {{ s.supplierName }}
         </option>
@@ -18,7 +18,7 @@
         aria-label="Select Tender Number"
         [(ngModel)]="selectedTenderId"
         (change)="loadGrid()">
-        <option [ngValue]="0">-Select Tender-</option>
+        <option [ngValue]="0">All Tenders</option>
         <option *ngFor="let t of tenders" [ngValue]="t.tenderId">
           {{ t.tenderNo }}
         </option>
@@ -96,7 +96,7 @@
             <td class="text-center">{{ row.emdDepositDate }}</td>
             <td class="text-center">{{ row.entryDate }}</td>
             <td class="text-center">
-              <span class="status-badge" [class.is-approved]="row.status?.includes('Approved')">
+              <span class="status-badge">
                 {{ row.status || 'Pending Approval' }}
               </span>
             </td>

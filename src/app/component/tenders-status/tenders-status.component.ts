@@ -65,11 +65,8 @@
   styleUrls: ['../Suppliers/supplier-po-pages.shared.css', './tenders-status.component.css'],
 })
 export class TendersStatusComponent {
-  selecteditem:any;
-  searchType:any;
         Fromdt: any;
-        searchText: any;
-        poType: any; //1;
+        poType = '';
         show:boolean=false;
      yearlist: any[] = [];
      financial_year_id:any;
@@ -112,14 +109,15 @@ export class TendersStatusComponent {
   
     ngOnInit() {
     this.Getyear();
+    // Opens on the current year; Year and Status apply when selected (no Show button)
+    this.api.get('GenerateNasti/GetCurrentYear').subscribe({
+      next: (res: any) => {
+        this.financial_year_id = Number(res?.financial_year_id) || null;
+        this.GetTenderSupplierData();
+      },
+      error: () => this.GetTenderSupplierData(),
+    });
     }
-      onSelectedyearlist(years: any) {
-    this.financial_year_id = years.financial_year_id;
-// this.year=years.year;
-//      if (this.ItemId) {
-//   } else {
-//   }
-  }
       Getyear() {
     // this.spinner.show();"financial_year_id": 20,
     // "year": "2026-2027"
@@ -150,12 +148,9 @@ export class TendersStatusComponent {
   try {
     this.spinner.show();
 
-    let params: any = {
-      yearId: this.financial_year_id,
-      status: this.poType,
-      searchType: this.searchType,
-      searchText: this.searchText,
-    };
+    const params: any = {};
+    if (this.financial_year_id) params.yearId = this.financial_year_id;
+    if (this.poType) params.status = this.poType;
 
     // // ✅ ADD DATE ONLY IF PRESENT
     // if (this.Fromdt && this.Todt) {
@@ -163,7 +158,7 @@ export class TendersStatusComponent {
     //   params.toDate = this.formatDate(this.Todt);
     // }
 
-    this.api.get('Contract/get-tenders?', { params }).subscribe(
+    this.api.get('Contract/get-tenders', { params }).subscribe(
       (res: any) => {
         this.dispatchData = res.map(
           (item: TenderDto, index: number) => ({

@@ -604,6 +604,11 @@ canvas {
   text-align: inherit;
 }
 
+/* A centred sortable header lines up with its centred cells */
+.po-grid th.text-center .mat-sort-header-container {
+  justify-content: center;
+}
+
 /* Buttons inside tables: no background and no border - coloured text only, light tint on hover / focus.
    Covers the dark .add-btn pills, .show-btn, the coloured .action-btn pills and Bootstrap .btn inside grids. */
 .page-outlet-wrapper table:not(.detail-form-table):not(.filter-panel) td :is(button, .btn, a.btn):not(.btn-close):not(.desc-preview):not(.link-btn-plain),

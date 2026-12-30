@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, OnDestroy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy } from '@angular/core';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { ChangeDetectorRef, ViewChild } from '@angular/core';
@@ -42,6 +42,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {EquipmentItemDTO } from 'src/app/Model/models';
+import { SecureFileService } from 'src/app/service/secure-file.service';
+import { environment } from 'src/environments/environment';
 
 @Component({
   selector: 'app-items-bme',
@@ -69,6 +71,9 @@ import {EquipmentItemDTO } from 'src/app/Model/models';
 export class ItemsBMEComponent implements AfterViewInit, OnDestroy {
 equipmentForm!: FormGroup;
   showForm: boolean = false; 
+  editId: number | null = null; // item being edited; null = adding a new one
+  @ViewChild('specFile') specFile!: ElementRef<HTMLInputElement>;
+  private uploadItem: EquipmentItemDTO | null = null;
   Categorylist: any[] = [];
 
 
@@ -103,6 +108,7 @@ equipmentForm!: FormGroup;
     private cdr: ChangeDetectorRef,
     private router: Router,
     private sanitizer: DomSanitizer,
+    private secureFile: SecureFileService,
   ) {
     this.dataSource = new MatTableDataSource<EquipmentItemDTO>([]);
   this.equipmentForm = this.fb.group({
@@ -303,8 +309,60 @@ equipmentForm!: FormGroup;
     this.showForm = true;
   }
 
+  // The grid row shows the RC rate, so the form is filled with the item's own values from the API
+  editItem(row: EquipmentItemDTO): void {
+    this.spinner.show();
+    this.api.get(`BME/GetEquipment/${row.ItemId}`).subscribe({
+      next: (item: any) => {
+        this.spinner.hide();
+        this.equipmentForm.reset({ ...item, CategoryId: item.CategoryId ?? '' });
+        this.editId = row.ItemId;
+        this.showForm = true;
+      },
+      error: (err: any) => {
+        this.spinner.hide();
+        this.toastr.error(err?.error?.message || 'Failed to load item.');
+      },
+    });
+  }
+
+  // Legacy ItemsBME.aspx row action: specification PDF, max 2 MB
+  chooseFile(row: EquipmentItemDTO): void {
+    this.uploadItem = row;
+    this.specFile.nativeElement.value = ''; // the same file can be chosen again
+    this.specFile.nativeElement.click();
+  }
+
+  uploadFile(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    const row = this.uploadItem;
+    if (!file || !row) return;
+    if (!/\.pdf$/i.test(file.name)) return void this.toastr.warning('Please upload PDF file only.');
+    if (file.size > 2_000_000) return void this.toastr.warning('You cannot upload file more than 2 MB.');
+
+    const fd = new FormData();
+    fd.append('file', file);
+    this.spinner.show();
+    this.api.post1(`ReportSpecification/items/${row.ItemId}/upload`, fd).subscribe({
+      next: (res: any) => {
+        this.spinner.hide();
+        row.HasFile = true;
+        this.toastr.success(res?.message || 'Uploaded Successfully.');
+      },
+      error: (err: any) => {
+        this.spinner.hide();
+        this.toastr.error(err?.error?.message || 'File not uploaded.');
+      },
+    });
+  }
+
+  viewFile(row: EquipmentItemDTO): void {
+    this.secureFile.openInNewTab(`${environment.apiUrl}/ReportSpecification/items/${row.ItemId}/download`, `${row.ItemId}.pdf`);
+  }
+
   closeForm(): void {
     this.showForm = false;
+    this.editId = null;
     this.equipmentForm.reset({
       Warranty: 'f', AMC: 'f', PrevMaint: 'f', Installation: 'f', CategoryId: ''
     });
@@ -319,22 +377,18 @@ onSubmit(): void {
       const payload = this.equipmentForm.value;
       
       // API Call
-      this.api.post2('BME/CreateEquipment', payload).subscribe({
+      this.api.post2(this.editId ? `BME/UpdateEquipment/${this.editId}` : 'BME/CreateEquipment', payload).subscribe({
         next: (response: any) => {
           this.toastr.success(response.message || 'Equipment Successfully Inserted!', 'Success');
-          this.equipmentForm.reset({
-            Warranty: 'f', AMC: 'f', PrevMaint: 'f', Installation: 'f', CategoryId: ''
-          });
-
+          this.closeForm();
           this.GetEquipmentIte();
-          this.showForm = false;
               this.spinner.hide();
         },
         error: (err: any) => {
           this.spinner.hide();
           console.error('API Error:', err);
 
-          this.toastr.error(err.message || 'Something went wrong.', 'Error');
+          this.toastr.error(err?.error?.message || 'Something went wrong.', 'Error');
         },
       });
 
