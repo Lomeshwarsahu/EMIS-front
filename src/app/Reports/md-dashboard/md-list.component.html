@@ -1,0 +1,30 @@
+<div class="supplier-po-page md-list">
+  <div class="table-toolbar filters">
+    <strong class="md-list-title">{{ heading }} <span class="md-total" title="Total rows">{{ loading ? '…' : (totalCount | number) }}</span></strong>
+    <input type="text" class="toolbar-search" placeholder="Search..." [attr.aria-label]="'Search ' + heading" (input)="onSearch($event)" />
+    <button type="button" class="export-btn" [disabled]="exporting" (click)="exportToExcel()">{{ exporting ? 'Exporting…' : 'Export Excel' }}</button>
+  </div>
+  <div #wrap class="table-wrap md-table md-list-table">
+    <table class="po-grid" mat-table [dataSource]="dataSource" matSort (matSortChange)="loadData()">
+      <ng-container matColumnDef="sno"><th mat-header-cell *matHeaderCellDef>S.No</th><td mat-cell *matCellDef="let r">{{ r.sno }}</td></ng-container>
+      <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ c.label }}</th>
+        <td mat-cell *matCellDef="let r" [ngSwitch]="c.type">
+          <ng-container *ngSwitchCase="'number'">{{ r[c.key] | number }}</ng-container>
+          <ng-container *ngSwitchCase="'rupees'"><ng-container *ngIf="r[c.key] !== null; else noAmount">₹&nbsp;{{ r[c.key] | number: '1.2-2' }}</ng-container><ng-template #noAmount>-</ng-template></ng-container>
+          <button *ngSwitchCase="'link'" type="button" class="md-link" (click)="pick.emit(r)" [innerHTML]="r[c.key] || '-' | mdMark: words"></button>
+          <ng-container *ngSwitchCase="'set'">
+            <button *ngIf="r.Parts; else plain" type="button" class="md-link" title="Show the items of this set" (click)="parts.emit(r)"><span [innerHTML]="r[c.key] | mdMark: words"></span> – {{ r.Parts }} items</button>
+            <ng-template #plain><span class="md-text" [title]="r[c.key] || ''" [innerHTML]="r[c.key] || '-' | mdMark: words"></span></ng-template>
+          </ng-container>
+          <span *ngSwitchDefault class="md-text" [title]="r[c.key] || ''" [innerHTML]="r[c.key] || '-' | mdMark: words"></span>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="keys; sticky: true"></tr>
+      <tr mat-row *matRowDef="let row; columns: keys"></tr>
+      <tr *matNoDataRow><td class="text-center py-4" [attr.colspan]="keys.length">{{ loading ? 'Loading…' : 'No records found.' }}</td></tr>
+    </table>
+  </div>
+  <mat-paginator [length]="totalCount" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[25, 50, 100, 150]"
+    (page)="onPage($event); wrap.scrollTop = 0" showFirstLastButtons></mat-paginator>
+</div>

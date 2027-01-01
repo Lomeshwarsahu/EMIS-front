@@ -1,0 +1,81 @@
+<div class="supplier-po-page md-page">
+  <div class="table-toolbar filters">
+    <button *ngIf="step > 0" type="button" class="md-link md-back" (click)="back()">← Back</button>
+    <select [ngModel]="tab" (ngModelChange)="open($event)" aria-label="Show">
+      <option *ngFor="let t of tabs" [ngValue]="t.key">{{ t.label }}</option>
+    </select>
+    <select [(ngModel)]="yearId" (ngModelChange)="yearChanged()" aria-label="Financial year">
+      <option [ngValue]="0">All Years</option>
+      <option *ngFor="let y of years" [ngValue]="y.financial_year_id">{{ y.year }}</option>
+    </select>
+  </div>
+
+  <div class="md-cards" *ngIf="summary as s; else summaryLoading">
+    <button type="button" class="md-card" (click)="open('indent')">
+      <span class="md-label">Indents</span>
+      <span class="md-value">{{ total['Indents'] || 0 | number }}</span>
+    </button>
+    <button type="button" class="md-card" (click)="open('tender')">
+      <span class="md-label">Tenders</span>
+      <span class="md-value">{{ s.Tenders | number }}</span>
+    </button>
+    <button type="button" class="md-card" (click)="open('po')">
+      <span class="md-label">Purchase Orders</span>
+      <span class="md-value">{{ total['Pos'] || 0 | number }}</span>
+      <span class="md-note">₹ {{ (total['PoValue'] || 0) / 10000000 | number: '1.2-2' }} Cr</span>
+    </button>
+    <button type="button" class="md-card" (click)="open('po', { pending: 'supply' })">
+      <span class="md-label">Pending Supply</span>
+      <span class="md-value">{{ total['PendingSupply'] || 0 | number }}</span>
+      <span class="md-note">POs</span>
+    </button>
+    <button type="button" class="md-card" (click)="open('po', { pending: 'install' })">
+      <span class="md-label">Pending Installation</span>
+      <span class="md-value">{{ total['PendingInstall'] || 0 | number }}</span>
+      <span class="md-note">POs</span>
+    </button>
+    <button type="button" class="md-card" (click)="open('po', { pending: 'payment' })">
+      <span class="md-label">Pending Payment</span>
+      <span class="md-value">{{ total['Unpaid'] || 0 | number }}</span>
+      <span class="md-note">POs, ₹ {{ (total['UnpaidValue'] || 0) / 10000000 | number: '1.2-2' }} Cr</span>
+    </button>
+  </div>
+  <ng-template #summaryLoading><p class="md-note">Loading summary…</p></ng-template>
+
+  <div class="table-wrap md-table" *ngIf="tab === 'overview' && summary as s">
+    <table class="po-grid md-summary">
+      <thead>
+        <tr>
+          <th>Directorate</th><th>Indents</th><th>POs</th><th>PO Value</th><th>PO Qty</th><th>Supplied Qty</th>
+          <th>Installed Qty</th><th>Paid</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let d of s.Directorates">
+          <td>
+            <button type="button" class="md-link" [title]="'Show POs of ' + d.Name"
+              (click)="open('po', { directorateId: d.DirectorateId })">{{ d.Code }}</button>
+          </td>
+          <td>{{ d.Indents | number }}</td>
+          <td>{{ d.Pos | number }}</td>
+          <td>₹&nbsp;{{ d.PoValue / 10000000 | number: '1.2-2' }}&nbsp;Cr</td>
+          <td>{{ d.Ordered | number }}</td>
+          <td>{{ d.Supplied | number }}</td>
+          <td>{{ d.Installed | number }}</td>
+          <td>₹&nbsp;{{ d.Paid / 10000000 | number: '1.2-2' }}&nbsp;Cr</td>
+        </tr>
+        <tr *ngIf="!s.Directorates.length"><td colspan="8">No records found.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- One element per opened table; only the current one is visible. -->
+  <ng-container *ngIf="ready">
+    <ng-container *ngFor="let v of views">
+      <app-md-list *ngIf="v.tab === 'equipment'" [style.display]="v.step === step ? null : 'none'" heading="Equipment List" endpoint="MDDashboard/equipment/rows"
+        fileName="MD_Equipment_List" [columns]="equipmentColumns" [query]="noFilters" (pick)="openEquipment($event)"></app-md-list>
+      <app-md-detail *ngIf="v.tab !== 'overview' && v.tab !== 'equipment'" [style.display]="v.step === step ? null : 'none'" [tab]="$any(v.tab)" [yearId]="yearId"
+        [start]="v.start"></app-md-detail>
+    </ng-container>
+  </ng-container>
+</div>

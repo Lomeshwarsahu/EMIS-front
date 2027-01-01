@@ -1,0 +1,125 @@
+.excel-check {
+  overflow-y: auto; /* only on a low window, where the table keeps its minimum height */
+}
+
+.excel-check > * {
+  flex-shrink: 0;
+}
+
+.excel-check > app-excel-view,
+.excel-check > .md-list-table {
+  flex: 0 1 auto;
+  min-height: 300px;
+}
+
+.md-card--on {
+  border-color: var(--page-accent);
+}
+
+.filters > .md-link {
+  margin-right: 12px;
+  font-size: 13px;
+}
+
+.md-note.use {
+  flex-basis: 100%;
+}
+
+/* Before the first upload */
+.empty {
+  margin: 0;
+  padding: 48px 16px;
+  border: 1px dashed var(--table-wrap-border);
+  border-radius: 12px;
+  background: var(--table-cell-bg);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Fixed widths: a long name wraps in its column and does not push the others out. */
+.excel-check .md-list-table .po-grid {
+  width: 100% !important;
+  min-width: 1000px !important; /* the global small-screen style squeezes tables */
+  table-layout: fixed !important;
+}
+
+.excel-check .md-list-table .po-grid.rows {
+  min-width: 900px !important;
+}
+
+.po-grid :is(td, th) {
+  overflow-wrap: anywhere;
+}
+
+.po-grid .mat-column-Equipment {
+  width: 22%;
+}
+
+.po-grid .mat-column-Times {
+  width: 125px;
+}
+
+.po-grid td.mat-column-Times {
+  font-weight: 700;
+}
+
+.po-grid .mat-column-TotalQty,
+.po-grid .mat-column-ConsigneeCount,
+.po-grid .mat-column-Sheet,
+.po-grid .mat-column-Row {
+  width: 105px;
+}
+
+.po-grid .mat-column-Qty {
+  width: 80px;
+}
+
+/* The global table style keeps buttons on one line. */
+.excel-check .md-list-table .po-grid td .md-link {
+  text-align: left;
+  white-space: normal !important;
+}
+
+.po-grid td:is(.mat-column-Where, .mat-column-Consignees) .md-text {
+  -webkit-line-clamp: 2;
+}
+
+/* The dropdowns share one line. */
+.excel-check.supplier-po-page .table-toolbar.filters.drops {
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.excel-check.supplier-po-page .table-toolbar.filters.drops ng-select {
+  flex: 1 1 150px;
+  min-width: 150px;
+  max-width: none;
+}
+
+.drops > .md-link {
+  margin: 0 4px;
+}
+
+.file {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 420px;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.excel-check.supplier-po-page .table-toolbar.filters.drops ng-select:first-child {
+  flex-basis: 270px;
+}
+
+.clear-file {
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--table-wrap-border);
+  border-radius: 999px;
+  background: var(--table-cell-bg);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}

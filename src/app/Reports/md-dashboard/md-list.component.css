@@ -1,0 +1,39 @@
+.md-list {
+  padding: 0;
+}
+
+.md-total {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-list > .table-toolbar,
+.md-list > mat-paginator {
+  flex-shrink: 0;
+}
+
+.md-list-table {
+  flex: 0 1 auto;
+  min-height: 0;
+  scrollbar-width: auto;
+}
+
+/* Always visible, so it is clear that the table has more columns and rows. */
+.md-list-table::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.md-list-table::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #94a3b8 content-box;
+}
+
+/* Long descriptions: three lines, the full text on hover. */
+.md-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}

@@ -1288,6 +1288,16 @@ const routes: Routes = [
     canActivate: [RouteGuardService],
   },
   {
+    path: 'reports/excel-check',
+    loadComponent: () => import('./Reports/excel-check/excel-check.component').then(m => m.ExcelCheckComponent),
+    canActivate: [RouteGuardService],
+  },
+  {
+    path: 'reports/md-dashboard',
+    loadComponent: () => import('./Reports/md-dashboard/md-dashboard.component').then(m => m.MdDashboardComponent),
+    canActivate: [RouteGuardService],
+  },
+  {
     path: 'reports/tender-status',
     loadComponent: () => import('./Reports/tender-status/tender-status.component').then(m => m.TenderStatusComponent),
     canActivate: [RouteGuardService],

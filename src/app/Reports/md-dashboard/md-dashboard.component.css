@@ -1,0 +1,93 @@
+/* The table takes the height that is left and scrolls inside. On a low window it keeps a usable height and the page scrolls too. */
+.md-page {
+  overflow-y: auto;
+}
+
+.md-page > * {
+  flex-shrink: 0;
+}
+
+.md-page > app-md-detail,
+.md-page > app-md-list,
+.md-page > .md-table {
+  flex: 0 1 auto;
+  min-height: 240px;
+}
+
+.md-page > app-md-detail,
+.md-page > app-md-list {
+  min-height: 460px;
+}
+
+.md-table {
+  height: auto;
+  max-height: none;
+  overflow: auto;
+}
+
+.md-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+.md-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--table-wrap-border);
+  border-radius: 8px;
+  background: var(--table-cell-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.md-card,
+.md-link {
+  cursor: pointer;
+}
+
+button.md-card:hover {
+  border-color: var(--page-accent);
+}
+
+.md-label {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.md-value {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-note {
+  margin: 0;
+  font-size: 12px;
+}
+
+.md-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--page-accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.md-back {
+  margin-right: auto;
+  font-size: 13px;
+}
+
+.md-list-title {
+  margin-right: auto;
+  font-size: 14px;
+}

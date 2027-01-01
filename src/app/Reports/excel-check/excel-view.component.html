@@ -1,0 +1,51 @@
+<div class="xl-bar">
+  <button *ngFor="let s of sheets; let i = index" type="button" class="xl-tab" [class.xl-tab--on]="i === sheet" [disabled]="!shown[i].length" [attr.aria-pressed]="i === sheet" (click)="openSheet(i)">
+    {{ s.name }}<b *ngIf="filters[i].size" title="Has column filters"> ▼</b><b *ngIf="words.length"> ({{ hitsInSheet[i] | number }})</b>
+  </button>
+  <button *ngIf="filters[sheet].size" type="button" class="xl-tab" (click)="clearColumns()">✕ Clear column filters</button>
+  <span *ngIf="words.length" class="xl-find">
+    <span aria-live="polite">{{ hits.length ? (hit + 1 | number) + ' of ' + (hits.length | number) : 'Not found' }}</span>
+    <button type="button" class="xl-tab" [disabled]="!hits.length" (click)="step(-1)">↑ Previous</button>
+    <button type="button" class="xl-tab" [disabled]="!hits.length" (click)="step(1)">↓ Next</button>
+  </span>
+</div>
+<div class="xl-wrap">
+  <table>
+    <thead>
+      <tr><th></th>
+        <th *ngFor="let letter of letters; let c = index" [title]="heading(c)">
+          <span class="xl-head">{{ letter }}
+            <button #filterButton type="button" class="xl-filter" [class.xl-filter--on]="filters[sheet].has(c)" [attr.aria-label]="'Filter ' + (heading(c) || letter)" (click)="openMenu(c, filterButton)">▼</button>
+          </span>
+          <span class="xl-name">{{ heading(c) }}</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let r of rows" [class.xl-target]="r.line === targetLine">
+        <th>{{ sheets[sheet].firstRow + r.line }}</th>
+        <td *ngFor="let letter of letters; let c = index" [class.xl-hit]="isHit(r.line, c)" [class.xl-now]="isCurrent(r.line, c)" [title]="r.cells[c] || ''"><div>{{ r.cells[c] }}</div></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<mat-paginator [length]="shown[sheet].length" [pageIndex]="page" [pageSize]="pageSize" hidePageSize showFirstLastButtons (page)="open(sheet, $event.pageIndex)"></mat-paginator>
+
+<ng-container *ngIf="menu as m">
+  <div class="xl-shade" (click)="menu = null"></div>
+  <div class="xl-menu" role="dialog" [attr.aria-label]="'Filter ' + heading(m.column)" [style.left.px]="m.left" [style.top.px]="m.top" (keydown.escape)="menu = null">
+    <strong>{{ heading(m.column) || letters[m.column] }}</strong>
+    <input type="text" placeholder="Search..." aria-label="Search values" (input)="searchMenu($event)" (keydown.enter)="applyMenu()" />
+    <div class="xl-values">
+      <label *ngIf="m.found.length"><input type="checkbox" [checked]="m.ticked.size === m.found.length" [indeterminate]="m.ticked.size > 0 && m.ticked.size < m.found.length" (change)="tickAll()" /> <b>(Select All)</b></label>
+      <label *ngFor="let v of m.found | slice: 0 : menuSize" [title]="v.value"><input type="checkbox" [checked]="m.ticked.has(v.value)" (change)="tick(v.value)" /> <span>{{ v.value || '(Blanks)' }}</span> <small>{{ v.count | number }}</small></label>
+      <p *ngIf="m.found.length > menuSize">{{ m.found.length - menuSize | number }} more: use the search.</p>
+      <p *ngIf="!m.found.length">Not found</p>
+    </div>
+    <div class="xl-buttons">
+      <button type="button" class="xl-tab" [disabled]="!filters[sheet].has(m.column)" (click)="clearColumn(m.column)">Clear</button>
+      <button type="button" class="xl-tab" (click)="menu = null">Cancel</button>
+      <button type="button" class="xl-tab xl-tab--on" [disabled]="!m.ticked.size" (click)="applyMenu()">OK</button>
+    </div>
+  </div>
+</ng-container>

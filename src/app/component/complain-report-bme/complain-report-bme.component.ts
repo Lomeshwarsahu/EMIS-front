@@ -104,6 +104,7 @@ Did:any;
   }
 
   ngOnInit() {
+    this.GetIndentConsolidation();
   }
 
 
@@ -133,6 +134,8 @@ Did:any;
         },
         (error: { message: any }) => {
           this.spinner.hide();
+          this.loaded = true;
+          this.toastr.error('Failed to load complaints.');
           console.log('Error fetching data:', JSON.stringify(error.message));
           // alert(`Error fetching data: ${JSON.stringify(error.message)}`);
         },
@@ -167,5 +170,6 @@ Did:any;
   }
     // force UI refresh
   this.cd.detectChanges();
+  this.GetIndentConsolidation();
 }
 }

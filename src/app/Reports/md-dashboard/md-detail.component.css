@@ -1,0 +1,34 @@
+.md-detail {
+  padding: 8px 0 0;
+}
+
+.md-detail > .table-toolbar {
+  flex-shrink: 0;
+}
+
+.md-filter {
+  width: 160px;
+}
+
+.md-filter--wide {
+  width: 280px;
+}
+
+.md-indent-modal {
+  width: min(1200px, 96vw);
+  max-width: 96vw;
+}
+
+.md-indent-modal .emis-modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.md-warranty-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}

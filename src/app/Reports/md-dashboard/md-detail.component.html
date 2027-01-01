@@ -1,0 +1,41 @@
+<div class="supplier-po-page md-detail">
+  <div class="table-toolbar filters">
+    <ng-container *ngIf="tab === 'warranty'">
+      <ng-select class="md-filter md-filter--wide" [items]="items" appendTo="body" bindLabel="Label" bindValue="Id" placeholder="Search equipment" aria-label="Equipment"
+        [virtualScroll]="true" [searchFn]="hasWords" [(ngModel)]="itemId" (ngModelChange)="mainFilterChanged()"></ng-select>
+      <ng-select class="md-filter" [items]="warrantyOptions" appendTo="body" placeholder="Warranty Status" aria-label="Warranty status"
+        [(ngModel)]="pending" (ngModelChange)="mainFilterChanged()"></ng-select>
+    </ng-container>
+    <ng-select class="md-filter" [items]="months" appendTo="body" bindLabel="label" bindValue="key" [placeholder]="tab === 'warranty' ? 'Warranty End Month' : 'All Months'" aria-label="Month"
+      [(ngModel)]="month" (ngModelChange)="monthChanged()"></ng-select>
+    <ng-select *ngIf="tab !== 'tender' && tab !== 'warranty'" class="md-filter" [items]="directorates" appendTo="body" bindLabel="Code" bindValue="DirectorateId" placeholder="All Directorates" aria-label="Directorate"
+      [(ngModel)]="directorateId" (ngModelChange)="mainFilterChanged()"></ng-select>
+    <ng-select class="md-filter md-filter--wide" [items]="groups" appendTo="body" bindLabel="label" bindValue="id" [placeholder]="config.allGroups"
+      [attr.aria-label]="config.group" [virtualScroll]="true" [searchFn]="hasWords" [(ngModel)]="groupId" (ngModelChange)="groupChanged()"></ng-select>
+    <ng-select *ngIf="tab !== 'tender' && tab !== 'warranty'" class="md-filter md-filter--wide" [items]="tenders" appendTo="body" bindLabel="tender_no" bindValue="tender_id" placeholder="All Tenders" aria-label="Tender"
+      [virtualScroll]="true" [searchFn]="hasWords" [(ngModel)]="tenderId" (ngModelChange)="mainFilterChanged()"></ng-select>
+    <ng-select *ngIf="tab === 'po'" class="md-filter" [items]="pendingOptions" appendTo="body" bindLabel="label" bindValue="key" placeholder="All POs" aria-label="Pending status"
+      [(ngModel)]="pending" (ngModelChange)="mainFilterChanged()"></ng-select>
+  </div>
+
+  <p *ngIf="tab === 'warranty'" class="md-warranty-total">
+    <span *ngFor="let s of warrantyStatus">{{ s.Status }}: <strong>{{ s.Qty | number }}</strong> ({{ s.Consignees | number }} consignees)</span>
+  </p>
+
+  <app-md-list [heading]="config.title + ' Details'" [endpoint]="'MDDashboard/' + tab + '/rows'" [fileName]="'MD_' + config.title + '_Details'"
+    [columns]="config.rows" [query]="query" (pick)="openPopup($event)" (parts)="openParts($event)"></app-md-list>
+</div>
+
+<div *ngIf="popups.length" class="emis-modal-backdrop" (click)="closePopup()"></div>
+<ng-container *ngFor="let p of popups; let last = last">
+  <div class="emis-modal md-indent-modal" [style.display]="last ? null : 'none'" role="dialog" aria-modal="true" [attr.aria-label]="p.title">
+    <div class="emis-modal-header">
+      <h5>{{ p.title }}</h5>
+      <button type="button" class="btn-close" aria-label="Close" (click)="closePopup()"></button>
+    </div>
+    <div class="emis-modal-body">
+      <p *ngIf="p.amount !== undefined" class="md-indent-total">Indent Amount (estimated): <strong>₹ {{ p.amount | number: '1.2-2' }}</strong> &nbsp;|&nbsp; PO Amount: <strong>₹ {{ p.poValue | number: '1.2-2' }}</strong></p>
+      <app-md-list [heading]="p.heading" [endpoint]="p.endpoint" [fileName]="p.fileName" [columns]="p.columns" [query]="p.query" (parts)="openParts($event)"></app-md-list>
+    </div>
+  </div>
+</ng-container>
